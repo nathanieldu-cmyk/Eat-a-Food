@@ -1,4 +1,5 @@
 (() => {
+  function setupTutorial() {
   const api = window.GameTutorialApi;
   if (!api) return;
   if (window.location) {
@@ -200,4 +201,8 @@
   document.addEventListener('scroll', position, true);
   timer = setInterval(tick, 150);
   tick();
+  }
+
+  if (window.GameReady) window.GameReady.then(setupTutorial);
+  else setupTutorial();
 })();

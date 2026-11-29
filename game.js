@@ -4,6 +4,48 @@
     const match = src.match(/[?&]v=(\d+)/);
     return match ? Number(match[1]) : 0;
   })();
+  const GUEST_SAVE_KEY = "sprinkleFeastSave";
+
+  function showSaveConflict(message) {
+    const dialog = document.getElementById("save-conflict-dialog");
+    if (!dialog?.showModal || dialog.open) return;
+    document.getElementById("save-conflict-message").textContent = message;
+    document.getElementById("save-conflict-reload").onclick = () => window.location.reload();
+    dialog.addEventListener("cancel", event => event.preventDefault());
+    dialog.showModal();
+  }
+
+  function openGame() {
+    const locks = window.navigator?.locks;
+    if (!locks) return startGame();
+    return new Promise(resolve => {
+      locks.request(`eat-a-food-save:${GUEST_SAVE_KEY}`, {ifAvailable: true}, lock => {
+        if (!lock) {
+          showSaveConflict("Close the other tab using this save, then reload here to continue.");
+          resolve();
+          return;
+        }
+        let active = true;
+        const held = new Promise(release => {
+          window.addEventListener("pagehide", () => {
+            active = false;
+            release();
+          }, {once: true});
+        });
+        window.addEventListener("pageshow", event => {
+          if (event.persisted) window.location.reload();
+        });
+        startGame(() => active);
+        resolve();
+        return held;
+      }).catch(() => {
+        startGame();
+        resolve();
+      });
+    });
+  }
+
+  function startGame(isSaveActive = () => true) {
   try {
   const canvas = document.getElementById("arena");
   const touchStickEl = document.getElementById("touch-stick");
@@ -133,7 +175,9 @@
   // Size stores the full sprinkle value. The model still grows at the old pace
   // and stops at the old max radius of 120.
   const SPRINKLE_GROWTH_SCALE = 55;
-  const STORAGE_KEY = "sprinkleFeastSave";
+  const STORAGE_KEY = GUEST_SAVE_KEY;
+  let storedSaveData = null;
+  let saveOutdated = false;
   const SAVE_VERSION = 2;
   const TUTORIAL_STEPS = ["start", "collect", "end-run", "inventory", "equip", "close-inventory", "shop", "bento", "potions", "close-shop", "craft", "craft-info", "close-craft", "multiplayer", "multiplayer-info", "finish", "done"];
   const LUCK_BASE = 1;
@@ -478,7 +522,7 @@
       bento: emptyBento(),
       discovered: { Peanut: true },
       giveawayClaims: {},
-      // Already applied, so a brand-new save is not given the old starter foods.
+      // Keep older builds from replaying retired inventory resets and grants.
       grantedGoldenCosmicFeast: true,
       grantedRamen: true,
       clearedToCracker: true,
@@ -507,9 +551,9 @@
 
   function loadSave() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultSave();
-      const parsed = JSON.parse(raw);
+      storedSaveData = localStorage.getItem(STORAGE_KEY);
+      if (!storedSaveData) return defaultSave();
+      const parsed = JSON.parse(storedSaveData);
       const next = defaultSave();
       // Saves from before the tutorial belong to returning players.
       next.tutorial = {step: TUTORIAL_STEPS.includes(parsed.tutorial?.step) ? parsed.tutorial.step : "done",
@@ -547,10 +591,8 @@
       const bentoOverflow = parsed.bento && (Number(parsed.bento.locked) || 0) + (Number(parsed.bento.ready) || 0) > BENTO_MAX_BOXES;
       next.version = SAVE_VERSION;
       const hadReady = Object.values(readPotionBag(parsed.readyPotions)).some((count) => count > 0);
-      next.grantedGoldenCosmicFeast = !!parsed.grantedGoldenCosmicFeast;
-      next.grantedRamen = !!parsed.grantedRamen;
-      next.clearedToCracker = !!parsed.clearedToCracker;
-      next.keptSingleCracker = !!parsed.keptSingleCracker;
+      const retiredFlagsMissing = !parsed.grantedGoldenCosmicFeast || !parsed.grantedRamen ||
+        !parsed.clearedToCracker || !parsed.keptSingleCracker;
       next.giveawayClaims = Object.fromEntries(Object.entries(parsed.giveawayClaims || {}).filter(([id, claimed]) => /^[a-zA-Z0-9-]{1,100}$/.test(id) && claimed === true));
       next.discovered = {};
       const rawDiscovered = Array.isArray(parsed.discovered)
@@ -566,8 +608,9 @@
       for (const [name, count] of Object.entries(next.inventory)) {
         if (count > 0 && tierByName[name]) next.discovered[name] = true;
       }
-      if (fromVersion < SAVE_VERSION || hadReady || renamed || bentoOverflow || parsed.relics?.schema !== window.GameRelics.config.schema) {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); }
+      if (retiredFlagsMissing || fromVersion < SAVE_VERSION || hadReady ||
+          renamed || bentoOverflow || parsed.relics?.schema !== window.GameRelics.config.schema) {
+        try { writeSave(next); }
         catch (error) { console.warn("Save migration could not be persisted:", error); }
       }
       return next;
@@ -653,11 +696,29 @@
     return effect.stacks > 0 ? 1 : 0;
   }
 
+  function markSaveOutdated() {
+    saveOutdated = true;
+    showSaveConflict("Your saved progress changed while this tab was open. Reload to continue with the latest save.");
+  }
+
+  function writeSave(data) {
+    if (saveOutdated || !isSaveActive()) return false;
+    // Also detect writes from older game versions or browsers without Web Locks.
+    if (localStorage.getItem(STORAGE_KEY) !== storedSaveData) {
+      markSaveOutdated();
+      return false;
+    }
+    const raw = JSON.stringify(data);
+    localStorage.setItem(STORAGE_KEY, raw);
+    storedSaveData = raw;
+    return true;
+  }
+
   function persistSave() {
     window.GameRelics.cleanAssignments(save);
     renderIndexButton();
     save.version = SAVE_VERSION;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    return writeSave(save);
   }
 
   function rememberFood(name) {
@@ -685,7 +746,7 @@
     save.inventory[food] = Math.max(save.inventory[food] || 0, Number(stored.inventory?.[food]) || 0) + 1;
     save.giveawayClaims = {...stored.giveawayClaims, ...save.giveawayClaims, [event.id]: true};
     rememberFood(food);
-    persistSave();
+    if (!persistSave()) return false;
     localStorage.setItem(claimKey, "claimed");
     window.GameSfx?.play("collect");
     renderEquippedUi();
@@ -704,30 +765,6 @@
 
   const save = loadSave();
   let tutorialEquipRevision = 0;
-  if (!save.keptSingleCracker) {
-    save.inventory = { Cracker: 1 };
-    save.equipped = "Cracker";
-    save.clearedToCracker = true;
-    save.keptSingleCracker = true;
-    save.grantedGoldenCosmicFeast = true;
-    persistSave();
-  } else if (!save.clearedToCracker) {
-    save.inventory = { Cracker: 1 };
-    save.equipped = "Cracker";
-    save.clearedToCracker = true;
-    save.grantedGoldenCosmicFeast = true;
-    persistSave();
-  } else if (!save.grantedGoldenCosmicFeast) {
-    save.inventory["Golden Cosmic Feast"] =
-      (save.inventory["Golden Cosmic Feast"] || 0) + 50;
-    save.grantedGoldenCosmicFeast = true;
-    persistSave();
-  }
-  if (!save.grantedRamen) {
-    if (!(save.inventory.Ramen > 0)) save.inventory.Ramen = 1;
-    save.grantedRamen = true;
-    persistSave();
-  }
   if (rememberInventory()) persistSave();
 
   function renderDiamonds() {
@@ -5907,7 +5944,16 @@
   };
   relicModal.addEventListener("click", onRelicPackAction);
   const MOVE_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"]);
+  window.addEventListener("storage", event => {
+    if (event.storageArea === localStorage && (event.key === STORAGE_KEY || event.key === null) &&
+        localStorage.getItem(STORAGE_KEY) !== storedSaveData) {
+      moveKeys.clear();
+      resetTouchControls();
+      markSaveOutdated();
+    }
+  });
   window.addEventListener("keydown", (e) => {
+    if (saveOutdated) return;
     if (e.key === "Escape") {
         closeRelics();
       closeShop();
@@ -5954,4 +6000,7 @@
     const msg = document.getElementById("overlay-msg");
     if (msg) msg.textContent = `Game failed to load: ${err && err.message ? err.message : err}`;
   }
+  }
+
+  window.GameReady = Promise.resolve(openGame());
 })();

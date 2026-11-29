@@ -57,7 +57,7 @@ function boot(saved) {
     renderPotionStatus = () => {};
     renderShop = () => {};
     globalThis.api = { save, state, net, bankPendingFoods, pullFood,
-      loadSave, endRun, addPoints, restoreCarriedPoints, updateHud, tierByName, rollRunGoldBentoCount, rollRunRainbowBentoCount, storeBento, rollBentoType, rollRunBentoCount, addBento, advanceBento, bentoInventoryCount, buyBento, skipBento, openBento, BENTO_UNLOCK_MS, BENTO_BASE_CHANCES, permanentLuckBonus, totalLuckBonus, bentoRarityChances, bentoLuckLine, bentoOddsHtml, bentoLuckBonus };
+      loadSave, persistSave, endRun, addPoints, restoreCarriedPoints, updateHud, tierByName, rollRunGoldBentoCount, rollRunRainbowBentoCount, storeBento, rollBentoType, rollRunBentoCount, addBento, advanceBento, bentoInventoryCount, buyBento, skipBento, openBento, BENTO_UNLOCK_MS, BENTO_BASE_CHANCES, permanentLuckBonus, totalLuckBonus, bentoRarityChances, bentoLuckLine, bentoOddsHtml, bentoLuckBonus };
     return;
     ${marker}
   `), context);
@@ -734,4 +734,50 @@ test('every Bento type gives five permanent luck percentage points per box, incl
     g.save.activePotions.luck = {endsAt: Date.now() + 60000, stacks:5};
     near(g.bentoLuckBonus(), after);
   }
+});
+
+test('old saves retain their progress when retired update flags are missing or false', () => {
+  const original = {
+    version: 2, inventory: {Peanut: 14, Cheese: 8}, equipped: 'Cheese',
+    diamonds: 47, bestRun: 12, carryPoints: 350,
+    tutorial: {step: 'done', completed: true},
+    relics: {schema: 2, items: {'rare:spoon': 2}, equipped: 'rare:spoon'},
+    clearedToCracker: false, grantedGoldenCosmicFeast: false,
+  };
+  const game = boot(original);
+  const migrated = JSON.parse(game.storage.get('sprinkleFeastSave'));
+  assert.deepEqual(migrated.inventory, original.inventory);
+  assert.equal(migrated.equipped, original.equipped);
+  assert.equal(migrated.diamonds, original.diamonds);
+  assert.equal(migrated.bestRun, original.bestRun);
+  assert.equal(migrated.carryPoints, original.carryPoints);
+  assert.deepEqual(migrated.tutorial, original.tutorial);
+  assert.deepEqual(migrated.relics.items, original.relics.items);
+  for (const flag of ['clearedToCracker', 'keptSingleCracker', 'grantedGoldenCosmicFeast', 'grantedRamen']) {
+    assert.equal(migrated[flag], true);
+  }
+});
+
+test('an already-open tab cannot replace a newer save when ending a run', () => {
+  const key = 'sprinkleFeastSave';
+  const newer = boot();
+  const older = boot(JSON.parse(newer.storage.get(key)));
+  newer.save.diamonds = 75;
+  newer.save.inventory.Cheese = 2;
+  assert.equal(newer.persistSave(), true);
+  const committed = newer.storage.get(key);
+  older.storage.set(key, committed);
+
+  older.state.running = true;
+  older.state.player = {tier: older.tierByName.Peanut};
+  older.addPoints(1350);
+  older.endRun();
+  assert.equal(older.persistSave(), false);
+  assert.equal(older.storage.get(key), committed);
+
+  const reopened = boot(JSON.parse(older.storage.get(key)));
+  assert.equal(reopened.save.diamonds, 75);
+  assert.equal(reopened.save.inventory.Cheese, 2);
+  reopened.save.diamonds += 1;
+  assert.equal(reopened.persistSave(), true);
 });
