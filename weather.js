@@ -107,7 +107,7 @@
       ? `Next event in ${countdown(weather.nextRoll - now)}`
       : `Event ends in ${countdown(weather.endsAt - now)}`;
   }
-  window.GameWeather = { current: () => currentWeather(Date.now()).type };
+  window.GameWeather = { current: () => currentWeather(Date.now()).type, event: () => currentWeather(Date.now()) };
   refresh();
   setInterval(refresh, 1000);
   syncEvent();

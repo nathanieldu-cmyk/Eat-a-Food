@@ -67,10 +67,10 @@ test('Triple Diamonds and Double Foods have distinct names, explanations and eff
  assert.equal(seen.size,6);assert.equal(g.elements.get('weather-effects').children.length,64);
 });
 let harness=fs.readFileSync(path.join(__dirname,'bento.test.cjs'),'utf8').split('const thresholds =')[0];
-harness=harness.replace('window: {}, Math: math, console,','window: {GameWeather:{current:()=>weather}}, Math: math, console,')
- .replace('function boot(saved) {','function boot(saved) {\n  let weather="clear";')
- .replace('globalThis.api = { save, state, net,','globalThis.api = { relics:window.GameRelics, setPull: fn => {pullFood=fn;}, awardRunFood, applyFoodWeather, save, state, net,')
- .replace('return { ...context.api, math, storage, elements };','return { ...context.api, math, storage, elements, setWeather:w=>{weather=w;} };');
+harness=harness.replace('window: {}, Math: math, console,','window: {GameWeather:{current:()=>weather, event:()=>({type:weather,startsAt:eventStart,endsAt:eventStart+180000})}}, Date: class extends Date {static now(){return now;}}, Math: math, console,')
+ .replace('function boot(saved) {','function boot(saved) {\n  let weather="clear", eventStart=1000000000000, now=eventStart+1000;')
+ .replace('globalThis.api = { save, state, net,','state.runStartedAtEpoch=1000000000001; globalThis.api = { relics:window.GameRelics, setPull: fn => {pullFood=fn;}, awardRunFood, applyFoodWeather, save, state, net,')
+ .replace('return { ...context.api, math, storage, elements };','return { ...context.api, math, storage, elements, setWeather:w=>{weather=w;}, setTime:n=>{now=n;}, setEventStart:n=>{eventStart=n;} };');
 const ctx={require,__dirname,console};vm.runInNewContext(harness+'\nglobalThis.gameBoot=boot;',ctx);
 const gameBoot=ctx.gameBoot;
 test('Gold retains its odds while Rainbow uses lower rarity odds, preserving identity and ignoring luck', () => {
@@ -325,4 +325,53 @@ test('Clover cannot boost weather upgrades when run foods bank after event expir
   const banked=g.bankPendingFoods();assert.deepEqual(Array.from(banked),[success?weatherPrefix[weather]+'Peanut':'Peanut']);assert.equal(calls,1);
   assert.equal(g.save.relics.equipped,key);assert.equal(g.save.relics.items[key],1);
  }
+});
+
+const eventEpoch = 1000000000000;
+test('all event bonuses require entry during the event and a finish within the inclusive 30-second grace period', () => {
+ for (const type of types) for (const role of [null, 'host', 'guest']) for (const died of [false, true]) {
+  for (const [startOffset, endOffset, eligible] of [[-1, 2000, false], [1, 2000, true], [0, 210000, true], [1, 210001, false]]) {
+   const g = gameBoot();
+   g.state.running = true; g.net.role = role; g.state.player = {tier:g.tierByName.Peanut};
+   g.state.runStartedAtEpoch = eventEpoch + startOffset;
+   g.setWeather(type);
+   for (let n = 0; n < 25; n++) g.awardRunFood();
+   g.setTime(eventEpoch + endOffset); if (endOffset >= 180000) g.setWeather('clear');
+   let upgrades = 0; g.math.random = () => eligible && ['gold','rainbow','shadow'].includes(type) && upgrades++ < 25 ? 0 : .9; g.setPull(() => g.tierByName.Peanut);
+   const before = g.save.inventory.Peanut;
+   g.endRun(died);
+   assert.equal(g.save.diamonds, type === 'triple-diamonds' && eligible ? 75 : 25, `${type}, ${startOffset}, ${endOffset}`);
+   const prefix = {gold:'Golden ', rainbow:'Rainbow ', shadow:'Shadow '}[type];
+   if (prefix && eligible) assert.equal(g.save.inventory[prefix+'Peanut'], 25);
+   else assert.equal(g.save.inventory.Peanut - before, type === 'double-foods' && eligible ? 50 : 25);
+   assert.equal(g.save.bento.locked, type === 'bento-frenzy' && eligible ? 2 : 1);
+   assert.equal(g.save.bestRun, 25);
+  }
+ }
+});
+test('later events cannot affect an older run, including Frenzy active at the finish', () => {
+ for (const type of types) {
+  const g = gameBoot(); g.state.running = true; g.state.player = {tier:g.tierByName.Peanut};
+  g.setEventStart(eventEpoch + 900000); g.setTime(eventEpoch + 901000); g.setWeather(type);
+  for (let n = 0; n < 25; n++) g.awardRunFood();
+  assert.ok(g.state.foodWeather.every(weather => weather === 'clear'));
+  g.math.random = () => .9; g.endRun();
+  assert.equal(g.save.inventory.Peanut, 26); assert.equal(g.save.diamonds, 25); assert.equal(g.save.bento.locked, 1);
+ }
+});
+test('captured windows prevent another event of the same type from extending old rewards', () => {
+ for (const type of types) {
+  const g = gameBoot(); g.state.running = true; g.state.player = {tier:g.tierByName.Peanut}; g.setWeather(type);
+  for (let n = 0; n < 25; n++) g.awardRunFood();
+  g.setEventStart(eventEpoch + 900000); g.setTime(eventEpoch + 901000);
+  g.math.random = () => .9; g.endRun();
+  assert.equal(g.save.inventory.Peanut, 26); assert.equal(g.save.diamonds, 25); assert.equal(g.save.bento.locked, 1);
+ }
+});
+test('weather exposes the exact scheduled and shared event windows for run eligibility', async () => {
+ const scheduled = boot(noon + 1000).api.event();
+ assert.equal(scheduled.startsAt, noon); assert.equal(scheduled.endsAt, noon + duration);
+ const event = {id:'timing-window',type:'gold',startsAt:noon+360000,endsAt:noon+540000};
+ const shared = boot(event.startsAt+1000, () => ({ok:true,json:async()=>event})); await flush();
+ assert.equal(shared.api.event().startsAt, event.startsAt); assert.equal(shared.api.event().endsAt, event.endsAt);
 });

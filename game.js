@@ -780,10 +780,12 @@
     relicsOpen: false,
     autoFarm: false,
     runStartedAt: null,
+    runStartedAtEpoch: null,
     autoFarmRestartTimer: null,
     points: 0,
     foodsEarned: 0,
     foodWeather: [],
+    foodWeatherEvents: [],
     runRelicKey: null,
     player: null,
     rivals: [],
@@ -1307,10 +1309,21 @@
     state.lastSpawnAt = performance.now();
   }
 
+  function eligibleRunEvent(event, now = Date.now()) {
+    return event && event.type !== "clear" && Number.isFinite(state.runStartedAtEpoch) &&
+      Number.isFinite(event.startsAt) && Number.isFinite(event.endsAt) &&
+      event.endsAt > event.startsAt && state.runStartedAtEpoch >= event.startsAt &&
+      state.runStartedAtEpoch < event.endsAt && now >= state.runStartedAtEpoch &&
+      now <= event.endsAt + 30_000;
+  }
+
   function awardRunFood() {
-    // Preserve the weather at earning time; food rolls still happen at run end.
-    const weather = window.GameWeather?.current() || "clear";
-    state.foodWeather[state.foodsEarned++] = weather;
+    // Keep the event window so eligibility can be checked again when banking.
+    const now = Date.now();
+    const event = window.GameWeather?.event?.();
+    const eligible = eligibleRunEvent(event, now) && now < event.endsAt;
+    state.foodWeatherEvents[state.foodsEarned] = eligible ? {...event} : null;
+    state.foodWeather[state.foodsEarned++] = eligible ? event.type : "clear";
     updateHud();
   }
 
@@ -4232,6 +4245,7 @@
     state.running = true;
     state.runRelicKey = save.relics?.equipped || null;
     state.runStartedAt = performance.now();
+    state.runStartedAtEpoch = Date.now();
     state.mode = "run";
     window.GameMusic?.setMode("run");
     window.GameSfx?.play("start");
@@ -4241,6 +4255,7 @@
     lobbyHintEl.classList.add("hidden");
     state.foodsEarned = 0;
     state.foodWeather = [];
+    state.foodWeatherEvents = [];
     state.player = null;
     ensureWorld();
     const spot = farArenaSpot([...arenaHumans(), ...state.rivals], ARENA * 0.22);
@@ -4312,8 +4327,15 @@
     resetTouchControls();
     if (!state.running) return;
     if (wipedOut) window.GameSfx?.play("death");
+    const endedAt = Date.now();
+    const bentoEvent = window.GameWeather?.event?.();
+    const bentoFrenzy = (bentoEvent?.type === "bento-frenzy" && eligibleRunEvent(bentoEvent, endedAt)) ||
+      state.foodWeather.some((type, i) => type === "bento-frenzy" && eligibleRunEvent(state.foodWeatherEvents[i], endedAt));
+    state.foodWeather = state.foodWeather.map((type, i) =>
+      state.foodWeatherEvents[i]?.type === type && eligibleRunEvent(state.foodWeatherEvents[i], endedAt) ? type : "clear");
     state.running = false;
     state.runStartedAt = null;
+    state.runStartedAtEpoch = null;
     if (net.role === "guest") net.place = -1;
     cancelAnimationFrame(state.animId);
     endBtn.disabled = true;
@@ -4339,7 +4361,7 @@
       save.bestRun = earned;
       bestRunEl.textContent = `${save.bestRun} foods`;
     }
-    const bentoMultiplier = window.GameWeather?.current() === "bento-frenzy" || state.foodWeather.includes("bento-frenzy") ? 2 : 1;
+    const bentoMultiplier = bentoFrenzy ? 2 : 1;
     const baseBentoCount = rollRunBentoCount(earned);
     const baseGoldCount = Math.min(baseBentoCount, rollRunGoldBentoCount(earned, bentoMultiplier));
     const baseRainbowCount = Math.min(baseBentoCount - baseGoldCount, rollRunRainbowBentoCount(earned, bentoMultiplier));
@@ -4922,6 +4944,7 @@
     state.running = true;
     state.runRelicKey = relicKey;
     state.runStartedAt = performance.now();
+    state.runStartedAtEpoch = Date.now();
     state.mode = "run";
     window.GameMusic?.setMode("run");
     window.GameSfx?.play("start");
@@ -4930,6 +4953,7 @@
     restoreCarriedPoints();
     state.foodsEarned = 0;
     state.foodWeather = [];
+    state.foodWeatherEvents = [];
     state.particles = [];
     lobbyHintEl.classList.add("hidden");
     overlay.classList.add("hidden");

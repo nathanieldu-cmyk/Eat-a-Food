@@ -58,7 +58,7 @@ test('ten-minute reset preserves normal food, diamond, progress and Bento reward
  manual.endRun(false);assert.equal(reset.checkAutoFarmRun(600100),true);
  for(const name of ['inventory','diamonds','carryPoints','bestRun'])assert.deepEqual(JSON.parse(JSON.stringify(reset.save[name])),JSON.parse(JSON.stringify(manual.save[name])));
  assert.deepEqual(Array.from(reset.save.bento.lockedTypes),Array.from(manual.save.bento.lockedTypes));assert.equal(reset.save.bento.locked,manual.save.bento.locked);
- assert.equal(reset.save.diamonds,502);assert.equal(reset.save.inventory.Peanut,502);
+ assert.equal(reset.save.diamonds,500);assert.equal(reset.save.inventory.Peanut,501);
 });
 test('guest retries wait for reconnection and stop if auto farm is disabled',()=>{
  const g=boot('guest');g.net.migrating=true;g.endRun(true);g.advance(1000);assert.equal(g.sent.length,0);
@@ -80,10 +80,10 @@ test('host starts only the requesting guest and duplicate start requests cannot 
 test('both local and confirmed guest run starts reset the clock',()=>{
  for(const name of ['startRun','guestBeginRun']){
   const noop=()=>{},el=()=>({classList:{add:noop,remove:noop}}),state={rivals:[],runStartedAt:1};
-  const c={state,save:{inventory:{Peanut:1},equipped:'Peanut'},net:{role:null},window:{},performance:{now:()=>12345},view:null,ARENA:1800,
+  const c={state,save:{inventory:{Peanut:1},equipped:'Peanut'},net:{role:null},window:{},performance:{now:()=>12345},Date:{now:()=>1000000001234},view:null,ARENA:1800,
    closeRelics:noop,refreshPlayerRelics:noop,closeIndex:noop,closeInventory:noop,closeShop:noop,closeCraft:noop,closeMulti:noop,ensureWorld:noop,arenaHumans:()=>[],farArenaSpot:()=>({x:0,y:0}),createFood:()=>({}),equippedTier:()=>({}),restoreCarriedPoints:noop,clampToArena:noop,spawnBetterRival:noop,updateHud:noop,cancelAnimationFrame:noop,requestAnimationFrame:()=>1,loop:noop,lastTime:0,previewId:0};
   for(const key of ['pullResultsEl','lobbyHintEl','overlay','endBtn','inventoryBtn','shopBtn','craftBtn'])c[key]=el();
-  vm.runInNewContext(declaration(name)+`\n${name}(8);`,c);assert.equal(state.runStartedAt,12345);assert.equal(state.running,true);
+  vm.runInNewContext(declaration(name)+`\n${name}(8);`,c);assert.equal(state.runStartedAt,12345);assert.equal(state.runStartedAtEpoch,1000000001234);assert.deepEqual(Array.from(state.foodWeatherEvents),[]);assert.equal(state.running,true);
  }
 });
 test('host lobby snapshots recover guest deaths even when a death message was missed',()=>{
