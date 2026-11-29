@@ -1825,3 +1825,47 @@ h1 {
 @media (max-width: 600px) {
   .relic-pack-actions .btn { min-width: 0; padding: 8px 6px; font-size: clamp(.72rem, 2.5vw, .9rem); }
 }
+
+#game-welcome {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1.25rem, 5vw, 2.25rem);
+  border: 1px solid rgba(255, 221, 184, .3);
+  border-radius: 1.5rem;
+  background: var(--bg-warm);
+  color: var(--cream);
+  text-align: center;
+  box-shadow: 0 1.25rem 4rem rgba(0, 0, 0, .55);
+}
+
+#game-welcome::backdrop {
+  background: rgba(20, 12, 8, .92);
+}
+
+#game-welcome h2 {
+  font: 700 clamp(2rem, 8vw, 2.75rem)/1.1 "Fredoka", system-ui, sans-serif;
+  margin-bottom: 1.25rem;
+}
+
+#game-welcome p {
+  margin-top: .75rem;
+  color: var(--cream-soft);
+  font-size: .9rem;
+}
+
+#welcome-google-status:empty {
+  display: none;
+}
+
+#welcome-guest,
+#welcome-google-button > button {
+  width: 100%;
+  min-height: 44px;
+}
+
+#welcome-guest {
+  margin-top: .75rem;
+}

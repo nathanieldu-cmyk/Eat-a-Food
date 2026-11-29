@@ -4,6 +4,7 @@
     const match = src.match(/[?&]v=(\d+)/);
     return match ? Number(match[1]) : 0;
   })();
+  function startGame(saveKey) {
   try {
   const canvas = document.getElementById("arena");
   const touchStickEl = document.getElementById("touch-stick");
@@ -133,7 +134,7 @@
   // Size stores the full sprinkle value. The model still grows at the old pace
   // and stops at the old max radius of 120.
   const SPRINKLE_GROWTH_SCALE = 55;
-  const STORAGE_KEY = "sprinkleFeastSave";
+  const STORAGE_KEY = saveKey;
   const SAVE_VERSION = 2;
   const TUTORIAL_STEPS = ["start", "collect", "end-run", "inventory", "equip", "close-inventory", "shop", "bento", "potions", "close-shop", "craft", "craft-info", "close-craft", "multiplayer", "multiplayer-info", "finish", "done"];
   const LUCK_BASE = 1;
@@ -540,6 +541,18 @@
       const carried = Number(parsed.carryPoints);
       next.carryPoints = Number.isFinite(carried) && carried >= 0
         ? carried % POINTS_PER_FOOD : 0;
+      const pending = parsed.pendingRun;
+      if (Number.isFinite(pending?.points) && pending.points >= 0 &&
+          Number.isFinite(pending.carryPoints) && pending.carryPoints >= 0 &&
+          Array.isArray(pending.foodWeather)) {
+        next.pendingRun = {
+          points: pending.points,
+          carryPoints: pending.carryPoints % POINTS_PER_FOOD,
+          foodWeather: pending.foodWeather,
+          relicKey: window.GameRelics.parseKey(pending.relicKey) ? pending.relicKey : null,
+          bentoFrenzy: pending.bentoFrenzy === true,
+        };
+      }
       next.diamonds = Math.max(0, Math.floor(Number(parsed.diamonds) || 0));
       next.potions = readPotionBag(parsed.potions);
       next.activePotions = readActivePotions(parsed.activePotions, parsed.readyPotions);
@@ -674,7 +687,9 @@
         typeof event.id !== "string" || !/^[a-zA-Z0-9-]{1,100}$/.test(event.id) ||
         !Number.isFinite(event.startsAt) || !Number.isFinite(event.endsAt) ||
         event.endsAt - event.startsAt !== 60000 || now < event.startsAt || now >= event.endsAt) return false;
-    const claimKey = `eatAFoodGiveaway:${event.id}`;
+    const claimKey = STORAGE_KEY === "sprinkleFeastSave"
+      ? `eatAFoodGiveaway:${event.id}`
+      : `eatAFoodGiveaway:${STORAGE_KEY}:${event.id}`;
     if (localStorage.getItem(claimKey)) return false;
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
     if (stored.giveawayClaims?.[event.id]) {
@@ -1287,7 +1302,7 @@
     return (weather === "shadow" ? shadowByBase[base] : weather === "rainbow" ? shinyByBase[base] : goldenByBase[base]) || food;
   }
 
-  function bankPendingFoods() {
+  function bankPendingFoods({persist = true} = {}) {
     const gained = [];
     for (let i = 0; i < state.foodsEarned; i++) {
       const food = applyFoodWeather(pullFood(save.firstRunRewardClaimed ? null : "Peanut", state.runRelicKey), state.foodWeather[i]);
@@ -1299,7 +1314,7 @@
     if (!save.inventory[save.equipped]) {
       save.equipped = Object.keys(save.inventory)[0] || "Peanut";
     }
-    persistSave();
+    if (persist) persistSave();
     return gained;
   }
 
@@ -1479,11 +1494,24 @@
     state.points = save.carryPoints / foodGainFactor();
   }
 
+  function checkpointRun() {
+    if (!state.running) return;
+    save.pendingRun = {
+      points: state.points,
+      carryPoints: (state.points * foodGainFactor()) % POINTS_PER_FOOD,
+      foodWeather: state.foodWeather,
+      relicKey: state.runRelicKey,
+      bentoFrenzy: window.GameWeather?.current() === "bento-frenzy",
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+  }
+
   function addPoints(amount) {
     const before = foodsFromPoints(state.points);
     state.points += amount;
     const after = foodsFromPoints(state.points);
     for (let i = 0; i < after - before; i++) awardRunFood();
+    checkpointRun();
     updateHud();
   }
 
@@ -1499,6 +1527,7 @@
       state.points = ((before + 10) * POINTS_PER_FOOD + into) / factor;
     }
     for (let i = 0; i < gained; i++) awardRunFood();
+    checkpointRun();
     updateHud();
   }
 
@@ -4270,7 +4299,18 @@
     targetEl.classList.remove("hidden");
   }
 
-  function endRun(wipedOut = false) {
+  function recoverInterruptedRun() {
+    const pending = save.pendingRun;
+    if (!pending) return;
+    state.running = true;
+    state.points = pending.points;
+    state.foodWeather = pending.foodWeather;
+    state.foodsEarned = pending.foodWeather.length;
+    state.runRelicKey = pending.relicKey;
+    endRun(false, pending);
+  }
+
+  function endRun(wipedOut = false, pending = null) {
     closeRelics();
     resetTouchControls();
     if (!state.running) return;
@@ -4286,11 +4326,11 @@
     peanutMeterHintEl.classList.remove("active");
     peanutMeterHintEl.setAttribute("aria-hidden", "true");
 
-    save.carryPoints = (state.points * foodGainFactor()) % POINTS_PER_FOOD;
+    save.carryPoints = pending?.carryPoints ?? (state.points * foodGainFactor()) % POINTS_PER_FOOD;
 
     const earned = state.foodsEarned;
     const seenBefore = new Set(Object.keys(save.discovered || {}));
-    const banked = bankPendingFoods();
+    const banked = bankPendingFoods({persist: false});
     if (banked.length) window.GameSfx?.play("collect", wipedOut ? .6 : 0);
     for (const name of banked) rememberFood(name);
     renderPullResults(banked, seenBefore);
@@ -4302,7 +4342,8 @@
       save.bestRun = earned;
       bestRunEl.textContent = `${save.bestRun} foods`;
     }
-    const bentoMultiplier = window.GameWeather?.current() === "bento-frenzy" || state.foodWeather.includes("bento-frenzy") ? 2 : 1;
+    const bentoFrenzy = pending?.bentoFrenzy ?? window.GameWeather?.current() === "bento-frenzy";
+    const bentoMultiplier = bentoFrenzy || state.foodWeather.includes("bento-frenzy") ? 2 : 1;
     const baseBentoCount = rollRunBentoCount(earned);
     const baseGoldCount = Math.min(baseBentoCount, rollRunGoldBentoCount(earned, bentoMultiplier));
     const baseRainbowCount = Math.min(baseBentoCount - baseGoldCount, rollRunRainbowBentoCount(earned, bentoMultiplier));
@@ -4336,6 +4377,7 @@
         ? ` 🍱 You earned ${normalBentoCount} normal bento box${normalBentoCount === 1 ? "" : "es"}, inventory is full.`
         : ` 🍱 You earned ${normalBentoCount} normal bento box${normalBentoCount === 1 ? "" : "es"}! Check the shop to unlock them.`
       : "";
+    delete save.pendingRun;
     persistSave();
     renderDiamonds();
     renderPotionStatus();
@@ -5942,6 +5984,7 @@
     closeMultiplayer: closeMulti,
   };
   enterLobby();
+  recoverInterruptedRun();
   updateHud();
   resumePendingNet();
   initView().catch((err) => {
@@ -5954,4 +5997,8 @@
     const msg = document.getElementById("overlay-msg");
     if (msg) msg.textContent = `Game failed to load: ${err && err.message ? err.message : err}`;
   }
+  }
+
+  if (window.GameStartup) window.GameStartup.ready.then(startGame);
+  else startGame("sprinkleFeastSave");
 })();

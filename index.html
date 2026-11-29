@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=111" />
+  <link rel="stylesheet" href="style.css?v=112" />
   <script type="importmap">
     {
       "imports": {
@@ -19,6 +19,16 @@
   </script>
 </head>
 <body>
+  <dialog id="game-welcome" aria-labelledby="welcome-title">
+    <h2 id="welcome-title">Eat a Food</h2>
+    <div id="welcome-google-button">
+      <button class="btn ghost" type="button" disabled>Sign in with Google</button>
+    </div>
+    <p id="welcome-google-status" role="status">Loading Google sign-in…</p>
+    <button class="btn primary" id="welcome-guest" type="button" autofocus>Play as guest</button>
+    <p>Progress is saved in this browser, even after you close the game.</p>
+    <p id="welcome-google-help" hidden>Your first Google sign-in starts with a copy of your guest progress.</p>
+  </dialog>
   <div id="app">
     <h1>Eat a Food</h1>
     <div class="play-row">
@@ -292,9 +302,10 @@
   <script src="weather.js?v=11"></script>
   <script src="relics.js?v=20"></script>
   <script src="relic-opening.js?v=24"></script>
-  <script src="game.js?v=254"></script>
+  <script src="startup.js?v=1"></script>
+  <script src="game.js?v=256"></script>
   <script src="giveaway.js?v=1"></script>
   <script src="bento-fit.js?v=1"></script>
-  <script src="tutorial.js?v=5"></script>
+  <script src="tutorial.js?v=6"></script>
 </body>
 </html>

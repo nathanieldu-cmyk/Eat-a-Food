@@ -57,7 +57,7 @@ function boot(saved) {
     renderPotionStatus = () => {};
     renderShop = () => {};
     globalThis.api = { save, state, net, bankPendingFoods, pullFood,
-      loadSave, endRun, addPoints, restoreCarriedPoints, updateHud, tierByName, rollRunGoldBentoCount, rollRunRainbowBentoCount, storeBento, rollBentoType, rollRunBentoCount, addBento, advanceBento, bentoInventoryCount, buyBento, skipBento, openBento, BENTO_UNLOCK_MS, BENTO_BASE_CHANCES, permanentLuckBonus, totalLuckBonus, bentoRarityChances, bentoLuckLine, bentoOddsHtml, bentoLuckBonus };
+      loadSave, endRun, recoverInterruptedRun, addPoints, restoreCarriedPoints, updateHud, tierByName, rollRunGoldBentoCount, rollRunRainbowBentoCount, storeBento, rollBentoType, rollRunBentoCount, addBento, advanceBento, bentoInventoryCount, buyBento, skipBento, openBento, BENTO_UNLOCK_MS, BENTO_BASE_CHANCES, permanentLuckBonus, totalLuckBonus, bentoRarityChances, bentoLuckLine, bentoOddsHtml, bentoLuckBonus };
     return;
     ${marker}
   `), context);
@@ -734,4 +734,29 @@ test('every Bento type gives five permanent luck percentage points per box, incl
     g.save.activePotions.luck = {endsAt: Date.now() + 60000, stacks:5};
     near(g.bentoLuckBonus(), after);
   }
+});
+
+test('reopening an interrupted run banks its rewards exactly once and preserves the meter', () => {
+  const original = boot();
+  original.state.running = true;
+  original.state.player = {tier: original.tierByName.Peanut};
+  original.addPoints(1350);
+  const checkpoint = JSON.parse(original.storage.get('sprinkleFeastSave'));
+  assert.equal(checkpoint.diamonds, 0);
+  assert.deepEqual(checkpoint.inventory, {Peanut: 1});
+  assert.equal(checkpoint.pendingRun.carryPoints, 350);
+
+  const reopened = boot(checkpoint);
+  reopened.recoverInterruptedRun();
+  const banked = JSON.parse(reopened.storage.get('sprinkleFeastSave'));
+  assert.equal(banked.diamonds, 1);
+  assert.deepEqual(banked.inventory, {Peanut: 2});
+  assert.equal(banked.bestRun, 1);
+  assert.equal(banked.carryPoints, 350);
+  assert.equal(banked.pendingRun, undefined);
+
+  const nextVisit = boot(banked);
+  nextVisit.recoverInterruptedRun();
+  assert.equal(nextVisit.save.diamonds, 1);
+  assert.equal(nextVisit.save.inventory.Peanut, 2);
 });
