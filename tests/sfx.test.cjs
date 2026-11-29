@@ -212,7 +212,7 @@ test('Mythic has a silent lead-in followed by the complete untouched original re
 
 test('Secret uses the supplied stereo recording once for blackout, pack animation and reward burst',async()=>{
  const urls=[],g=boot(false,true,async url=>{urls.push(url);return{ok:true,arrayBuffer:async()=>new ArrayBuffer(64)};});g.events.pointerdown();
- await g.api.prepareSecret();const ctx=g.contexts[0];assert.deepEqual(urls,['audio/relic-secret-synced.wav?v=4']);assert.equal(ctx.decodeCalls,1);
+ await g.api.prepareSecret();const ctx=g.contexts[0];assert.deepEqual(urls,['audio/relic-secret-synced.wav?v=5']);assert.equal(ctx.decodeCalls,1);
  const stop=g.api.play('relic-secret-blackout'),voice=ctx.voices.at(-1);assert.equal(voice.buffer.secret,'reference');assert.equal(voice.buffer.duration,12.98);assert.equal(voice.buffer.numberOfChannels,2);assert.equal(voice.offset,0);assert.equal(voice.time,ctx.currentTime);assert.equal(voice.gainNode.events[0].value,1);
  const count=ctx.voices.length;g.api.play('relic-charge-secret');for(let pulse=1;pulse<=3;pulse++)g.api.play(`relic-tick-secret-${pulse}`);assert.equal(ctx.voices.length,count,'no old synthesized heartbeat or charge layers');
  ctx.currentTime+=10.68;g.api.play('relic-secret-impact');assert.equal(ctx.voices.length,count,'the recorded reward burst is not played twice');assert.ok(!voice.stops.includes('now'));
@@ -246,7 +246,7 @@ test('Secret reference asset has the full scene duration, a louder blackout and 
 });
 
 
-test('Secret audio boosts the opening beats, keeping the pause and original reveal burst',()=>{
+test('Secret audio delays the blackout and preserves the timing of the opening beats and reveal burst',()=>{
  function pcm(name){const bytes=fs.readFileSync(path.join(root,'audio',name));for(let pos=12;pos+8<=bytes.length;){const size=bytes.readUInt32LE(pos+4);if(bytes.toString('ascii',pos,pos+4)==='data')return bytes.subarray(pos+8,pos+8+size);pos+=8+size+(size%2);}assert.fail('missing PCM');}
  const original=pcm('relic-secret-reference.wav'),synced=pcm('relic-secret-synced.wav');
  const frame=seconds=>Math.round(seconds*44100)*4;
@@ -254,8 +254,10 @@ test('Secret audio boosts the opening beats, keeping the pause and original reve
  assert.equal(synced.length,original.length+frame(.2));
  assert.ok(synced.subarray(frame(4),frame(4.2)).every(value=>value===0));
  assert.deepEqual(synced.subarray(frame(10.68)),original.subarray(frame(10.48)),'the final burst and its tail stay at the original volume');
- const blackoutGain=Math.sqrt(energy(synced,0,1.6)/energy(original,0,1.6));
- assert.ok(blackoutGain>4&&blackoutGain<4.3,'restore the previous blackout level');
+ assert.ok(synced.subarray(0,frame(.1)).every(sample=>sample===0),'the blackout starts after 100ms of silence');
+ assert.ok(energy(synced,.1,.15)>0,'the effect starts just after the delay');
+ const blackoutGain=Math.sqrt(energy(synced,.1,1.7)/energy(original,0,1.6));
+ assert.ok(blackoutGain>3.9&&blackoutGain<4.3,'keep the established blackout level');
  for(const [start,end,delay] of [[3.1,3.8,0],[4.35,6.2,.2],[6.5,7.4,.2]]) {
   const gain=Math.sqrt(energy(synced,start,end)/energy(original,start-delay,end-delay));
   assert.ok(Math.abs(gain-2)<.001,`expected twice the amplitude at ${start}s, got ${gain}`);
