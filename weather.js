@@ -97,7 +97,7 @@
       "triple-diamonds": "💎 Triple Diamonds", "double-foods": "🍽 Double Foods", clear: "☀ Clear skies",
     }[type];
     if (detail) detail.textContent = {
-      gold: "Up to 10% Gold · rarer foods have lower odds", rainbow: "Up to 7.5% Rainbow · rarer foods have lower odds",
+      gold: "Up to 20% Gold · rarer foods have lower odds", rainbow: "Up to 15% Rainbow · rarer foods have lower odds",
       shadow: "Up to 5% Shadow · rarer foods have lower odds",
       "bento-frenzy": "2× run boxes · 2× Gold & Rainbow odds",
       "triple-diamonds": "3× diamonds from run foods", "double-foods": "2× independent food rolls at collection",

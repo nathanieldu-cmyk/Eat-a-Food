@@ -75,10 +75,10 @@ harness=harness.replace('window: {}, Math: math, console,','window: {GameWeather
  .replace('return { ...context.api, math, storage, elements };','return { ...context.api, math, storage, elements, setWeather:w=>{weather=w;}, setTime:n=>{now=n;}, setEventStart:n=>{eventStart=n;} };');
 const ctx={require,__dirname,console};vm.runInNewContext(harness+'\nglobalThis.gameBoot=boot;',ctx);
 const gameBoot=ctx.gameBoot;
-test('Gold retains its odds while Rainbow uses lower rarity odds, preserving identity and ignoring luck', () => {
+test('Gold and Rainbow use the exact upgrade rates across food rarities and ignore luck', () => {
  const ratesByWeather={
-   gold:{common:.10,uncommon:.075,rare:.05,epic:.025,legendary:.01,mythic:.005},
-   rainbow:{common:.075,uncommon:.05,rare:.025,epic:.01,legendary:.005,mythic:.005},
+   gold:{common:.20,uncommon:.15,rare:.10,epic:.075,legendary:.05,mythic:.025},
+   rainbow:{common:.15,uncommon:.10,rare:.075,epic:.05,legendary:.025,mythic:.01},
  };
  for(const boosted of [false,true]) {
    const g=gameBoot();
@@ -294,8 +294,8 @@ test('Frenzy duplicates guaranteed special boxes, honors doubled odds, capacity 
 });
 
 const cloverWeatherRates={
- gold:{common:.10,uncommon:.075,rare:.05,epic:.025,legendary:.01,mythic:.005},
- rainbow:{common:.075,uncommon:.05,rare:.025,epic:.01,legendary:.005,mythic:.005},
+ gold:{common:.20,uncommon:.15,rare:.10,epic:.075,legendary:.05,mythic:.025},
+ rainbow:{common:.15,uncommon:.10,rare:.075,epic:.05,legendary:.025,mythic:.01},
  shadow:{common:.05,uncommon:.025,rare:.02,epic:.01,legendary:.005,mythic:.001},
 };
 const cloverRarities=['common','uncommon','rare','epic','legendary','mythic','godly'];

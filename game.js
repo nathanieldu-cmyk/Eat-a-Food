@@ -120,10 +120,10 @@
   const MAX_CAMERA_DISTANCE = 1650 * MAP_SCALE;
   const POINTS_PER_FOOD = 1000;
   const WEATHER_UPGRADE_CHANCES = {
-    gold: { common: 0.10, uncommon: 0.075, rare: 0.05,
-      epic: 0.025, legendary: 0.01, mythic: 0.005 },
-    rainbow: { common: 0.075, uncommon: 0.05, rare: 0.025,
-      epic: 0.01, legendary: 0.005, mythic: 0.005 },
+    gold: { common: 0.20, uncommon: 0.15, rare: 0.10,
+      epic: 0.075, legendary: 0.05, mythic: 0.025 },
+    rainbow: { common: 0.15, uncommon: 0.10, rare: 0.075,
+      epic: 0.05, legendary: 0.025, mythic: 0.01 },
     shadow: { common: 0.05, uncommon: 0.025, rare: 0.02,
       epic: 0.01, legendary: 0.005, mythic: 0.001 },
   };
