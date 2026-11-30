@@ -4,13 +4,16 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {test} = require('node:test');
 const root = path.resolve(__dirname, '..');
-function boot(muted = false, supported = true, sampleFetch = undefined) {
+function boot(muted = false, supported = true, sampleFetch = undefined, volume) {
   const events = {}, windowEvents = {}, contexts = [];
-  const button = {addEventListener(k,fn) {this[k]=fn;}, setAttribute(k,v) {this[k]=v;}};
+  const control = () => ({addEventListener(k,fn) {this[k]=fn;}});
+  const enabled = control(), slider = control(), volumeLabel = control();
+  const controls = {'sfx-enabled':enabled,'sfx-volume':slider,'sfx-volume-label':volumeLabel};
   const storage = new Map([['eatAFoodSfxMuted', String(muted)]]);
-  const document = {hidden:false, getElementById:()=>button, addEventListener(k,fn) {events[k]=fn;}};
+  if (volume !== undefined) storage.set('eatAFoodSfxVolume', String(volume));
+  const document = {hidden:false, getElementById:id=>controls[id], addEventListener(k,fn) {events[k]=fn;}};
   class AudioContext {
-    constructor() {this.state='running'; this.currentTime=1; this.sampleRate=44100; this.voices=[]; this.buffers=[]; contexts.push(this);}
+    constructor() {this.state='running'; this.currentTime=1; this.sampleRate=44100; this.voices=[]; this.buffers=[]; this.gains=[]; this.destination={}; contexts.push(this);}
     createOscillator() {
       const voice = {frequency:{setValueAtTime(f,t) {voice.frequencyValue=f; voice.time=t;}, exponentialRampToValueAtTime(f) {voice.end=f;}},
         connect(node) {voice.gainNode=node;}, disconnect() {}, start() {}, stops:[], stop(time) {voice.stops.push(time ?? 'now');}};
@@ -19,7 +22,14 @@ function boot(muted = false, supported = true, sampleFetch = undefined) {
     createBuffer(channels,length,sampleRate) {const data=new Float32Array(length),buffer={length,sampleRate,getChannelData:()=>data};this.buffers.push(buffer);return buffer;}
     createBufferSource() {const voice={type:'noise',get gainNode(){return this.filterNode?.gainNode || this.filterNode;},connect(node){this.filterNode=node;},disconnect(){this.disconnected=true;},start(time,offset=0){this.time=time;this.offset=offset;},stops:[],stop(time){this.stops.push(time??'now');}};this.voices.push(voice);return voice;}
     createBiquadFilter() {const node={Q:{value:0},frequency:{setValueAtTime(f,time){node.frequencyValue=f;node.time=time;},exponentialRampToValueAtTime(f){node.end=f;}},connect(gain){node.gainNode=gain;},disconnect(){node.disconnected=true;}};return node;}
-    createGain() {const events=[];return {events,gain:{setValueAtTime(value,time) {events.push({type:'set',value,time});}, exponentialRampToValueAtTime(value,time) {events.push({type:'ramp',value,time});}}, connect() {}, disconnect() {}};}
+    createGain() {
+      const events=[];
+      const node = {events,gain:{value:1,setValueAtTime(value,time) {events.push({type:'set',value,time});},
+        exponentialRampToValueAtTime(value,time) {events.push({type:'ramp',value,time});}},
+        connect(destination) {node.output=destination;}, disconnect() {}};
+      this.gains.push(node);
+      return node;
+    }
     decodeAudioData(bytes) {this.decodeCalls=(this.decodeCalls||0)+1;return Promise.resolve(bytes.byteLength===64?{duration:12.98,numberOfChannels:2,secret:'reference'}:{duration:4.85,numberOfChannels:2,hatch:'clean'});}
     resume() {this.state='running';return Promise.resolve();}
     suspend() {this.state='suspended';return Promise.resolve();}
@@ -27,7 +37,8 @@ function boot(muted = false, supported = true, sampleFetch = undefined) {
   const window = {AudioContext:supported ? AudioContext : undefined, addEventListener(k,fn) {windowEvents[k]=fn;}};
   vm.runInNewContext(fs.readFileSync(path.join(root,'relic-opening.js'),'utf8'), {window});
   vm.runInNewContext(fs.readFileSync(path.join(root,'sfx.js'),'utf8'), {window,document,fetch:sampleFetch,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}});
-  return {events,windowEvents,button,storage,document,contexts,api:window.GameSfx};
+  return {events,windowEvents,enabled,slider,volumeLabel,storage,document,contexts,api:window.GameSfx,
+    toggleEffects() {enabled.checked=!enabled.checked; enabled.change();}};
 }
 test('effects wait for a gesture and all five orb sizes have different notes or timbres', () => {
   const g=boot();g.api.play('start');assert.equal(g.contexts.length,0);
@@ -42,14 +53,40 @@ test('effects wait for a gesture and all five orb sizes have different notes or 
 test('mute persists and cancels current and scheduled effects; hidden tabs stay silent', () => {
   const g=boot();g.events.keydown();const ctx=g.contexts[0];g.api.play('collect',.6);
   assert.ok(ctx.voices.every(v=>v.time>=1.6));
-  g.button.click();assert.equal(g.storage.get('eatAFoodSfxMuted'),'true');assert.ok(ctx.voices.every(v=>v.stops.includes('now')));
+  g.toggleEffects();assert.equal(g.storage.get('eatAFoodSfxMuted'),'true');assert.ok(ctx.voices.every(v=>v.stops.includes('now')));
   const before=ctx.voices.length;g.api.play('death');assert.equal(ctx.voices.length,before);
-  g.button.click();g.api.play('start');assert.ok(ctx.voices.length>before);
+  g.toggleEffects();g.api.play('start');assert.ok(ctx.voices.length>before);
   g.document.hidden=true;g.events.visibilitychange();const hidden=ctx.voices.length;
   g.api.play('bento');assert.equal(ctx.voices.length,hidden);assert.equal(ctx.state,'suspended');
   g.document.hidden=false;g.events.visibilitychange();assert.equal(ctx.state,'running');
   ctx.state='interrupted';g.events.pointerdown();assert.equal(ctx.state,'running');
 });
+test('the volume setting persists and adjusts active effects without unmuting them', () => {
+  const g = boot(false, true, undefined, 65);
+  assert.equal(g.slider.value, '65');
+  assert.equal(g.volumeLabel.value, '65%');
+  g.events.pointerdown();
+  g.api.play('start');
+  const ctx = g.contexts[0];
+  const master = ctx.gains[0];
+  assert.equal(master.output, ctx.destination);
+  assert.equal(master.gain.value, 0.65);
+  assert.equal(ctx.voices[0].gainNode.output, master);
+
+  g.slider.value = '20';
+  g.slider.input();
+  assert.equal(master.gain.value, 0.2);
+  assert.equal(g.storage.get('eatAFoodSfxVolume'), '20');
+  assert.equal(g.volumeLabel.value, '20%');
+  g.toggleEffects();
+  g.slider.value = '85';
+  g.slider.input();
+  assert.equal(g.enabled.checked, false);
+  const before = ctx.voices.length;
+  g.api.play('death');
+  assert.equal(ctx.voices.length, before);
+});
+
 test('effects are optional, persist independently of music, and bound rapid pickup polyphony', () => {
   const unsupported=boot(false,false);unsupported.events.pointerdown();assert.doesNotThrow(()=>unsupported.api.play('death'));
   const muted=boot(true);muted.events.pointerdown();muted.api.play('start');assert.equal(muted.contexts.length,0);
@@ -125,8 +162,8 @@ test('relic openings have distinct tear, deal, rising charges, beats and increas
 });
 test('pack sound handles stop only their own voices; mute and hidden tabs silence every relic cue',()=>{
  const g=boot();g.events.pointerdown();const ctx=g.contexts[0],stop=g.api.play('relic-charge-rare');const charge=[...ctx.voices];g.api.play('collect');stop();stop();assert.ok(charge.every(v=>v.stops.includes('now')));assert.ok(ctx.voices.slice(charge.length).every(v=>!v.stops.includes('now')));
- g.api.play('relic-tick-rare-3');g.button.click();assert.ok(ctx.voices.every(v=>v.stops.includes('now')));const before=ctx.voices.length;g.api.play('relic-reveal-rare');assert.equal(ctx.voices.length,before);
- g.button.click();g.document.hidden=true;g.events.visibilitychange();g.api.play('relic-open');assert.equal(ctx.voices.length,before);
+ g.api.play('relic-tick-rare-3');g.toggleEffects();assert.ok(ctx.voices.every(v=>v.stops.includes('now')));const before=ctx.voices.length;g.api.play('relic-reveal-rare');assert.equal(ctx.voices.length,before);
+ g.toggleEffects();g.document.hidden=true;g.events.visibilitychange();g.api.play('relic-open');assert.equal(ctx.voices.length,before);
 });
 
 test('pack audio mode stops existing game effects and admits only pack cues until completion',()=>{
@@ -182,7 +219,7 @@ test('a Mythic impact without an active buildup starts at the original impact ra
 test('pending Mythic audio cannot play after cancellation, mute, hiding or leaving the opening',async()=>{
  for(const action of ['cancel','mute','hide','close']){
   const resolvers=[];const g=boot(false,true,()=>new Promise(resolve=>{resolvers.push(resolve);}));g.events.pointerdown();g.api.setPackOpening(true);const ctx=g.contexts[0],stop=g.api.play('relic-reveal-mythic');
-  if(action==='cancel'||action==='close')stop();if(action==='mute')g.button.click();if(action==='hide'){g.document.hidden=true;g.events.visibilitychange();}
+  if(action==='cancel'||action==='close')stop();if(action==='mute')g.toggleEffects();if(action==='hide'){g.document.hidden=true;g.events.visibilitychange();}
   if(action==='close')g.api.setPackOpening(false);
   resolvers.forEach(resolve=>resolve({ok:true,arrayBuffer:async()=>new ArrayBuffer(16)}));await flushSample();assert.equal(ctx.voices.length,0,action);
  }
@@ -217,7 +254,7 @@ test('Secret uses the supplied stereo recording once for blackout, pack animatio
  const count=ctx.voices.length;g.api.play('relic-charge-secret');for(let pulse=1;pulse<=3;pulse++)g.api.play(`relic-tick-secret-${pulse}`);assert.equal(ctx.voices.length,count,'no old synthesized heartbeat or charge layers');
  ctx.currentTime+=10.68;g.api.play('relic-secret-impact');assert.equal(ctx.voices.length,count,'the recorded reward burst is not played twice');assert.ok(!voice.stops.includes('now'));
  await g.api.prepareSecret();assert.equal(urls.length,1);assert.equal(ctx.decodeCalls,1);stop();assert.ok(voice.stops.includes('now'));
- const next=ctx.voices.length;g.api.play('relic-secret-blackout');assert.equal(ctx.voices.length,next+1,'another Secret starts the complete recording again');g.button.click();assert.ok(ctx.voices.at(-1).stops.includes('now'));
+ const next=ctx.voices.length;g.api.play('relic-secret-blackout');assert.equal(ctx.voices.length,next+1,'another Secret starts the complete recording again');g.toggleEffects();assert.ok(ctx.voices.at(-1).stops.includes('now'));
 });
 test('Secret reveal audio can resume at the recorded burst without replaying the blackout',async()=>{
  const g=boot(false,true,async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(64)}));g.events.pointerdown();await g.api.prepareSecret();const ctx=g.contexts[0];
@@ -226,7 +263,7 @@ test('Secret reveal audio can resume at the recorded burst without replaying the
 test('pending Secret audio respects cancellation, muting, hidden tabs and closing the opening',async()=>{
  for(const action of ['cancel','mute','hide','close']){
   let resolve;const g=boot(false,true,()=>new Promise(done=>{resolve=done;}));g.events.pointerdown();g.api.prepareSecret();const ctx=g.contexts[0],stop=g.api.play('relic-secret-blackout');
-  if(action==='cancel'||action==='close')stop();if(action==='mute')g.button.click();if(action==='hide'){g.document.hidden=true;g.events.visibilitychange();}if(action==='close')g.api.setPackOpening(false);
+  if(action==='cancel'||action==='close')stop();if(action==='mute')g.toggleEffects();if(action==='hide'){g.document.hidden=true;g.events.visibilitychange();}if(action==='close')g.api.setPackOpening(false);
   resolve({ok:true,arrayBuffer:async()=>new ArrayBuffer(64)});await flushSample();assert.equal(ctx.voices.length,0,action);
  }
  const muted=boot(true,true,()=>assert.fail('muted audio must not be fetched'));muted.events.pointerdown();assert.equal(muted.api.prepareSecret(),null);muted.api.play('relic-secret-blackout');assert.equal(muted.contexts.length,0);

@@ -1265,7 +1265,7 @@ h1 {
 /* The clipboard stays in the playfield while in the lobby or a run. */
 .index-clipboard {
   position: absolute;
-  top: 14px;
+  top: 68px;
   left: 12px;
   z-index: 30;
   width: 54px;
@@ -1304,7 +1304,7 @@ h1 {
 .index-clipboard:active { transform: translateY(2px); box-shadow: 0 1px 0 #51321d; }
 .index-clipboard:focus-visible { outline: 3px solid #7ec8ff; outline-offset: 4px; }
 @media (max-width: 800px), (pointer: coarse) {
-  .index-clipboard { top: 12px; left: 10px; }
+  .index-clipboard { left: 10px; }
 }
 
 .bento-slot.rainbow {
@@ -1320,7 +1320,7 @@ h1 {
 .bento-rainbow-label { color: #fff; font-size: 0.6rem; font-weight: 800; line-height: 1; letter-spacing: 0.03em; text-transform: uppercase; }
 
 .music-toggle {
-  position: absolute; top: 88px; left: 12px; z-index: 30;
+  position: absolute; top: 138px; left: 12px; z-index: 30;
   width: 40px; height: 40px; padding: 0; border-radius: 12px;
   border: 1px solid #fff3e050; background: #28190fdf; color: #fff3e0;
   font-size: 20px; cursor: pointer; touch-action: manipulation;
@@ -1332,7 +1332,19 @@ h1 {
 .music-credits p { font-size: inherit; margin-top: 6px; }
 .music-credits a { color: #9bdcff; }
 
-.sfx-toggle { top: 136px; }
+#settings-btn {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 30;
+  min-height: 44px;
+  background: #28190fed;
+  touch-action: manipulation;
+}
+
+@media (max-width: 800px), (pointer: coarse) {
+  #settings-btn, .music-toggle { left: 10px; }
+}
 
 .weather-status {
   position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%);
@@ -1861,3 +1873,70 @@ h1 {
   min-height: 44px;
   margin-top: .75rem;
 }
+
+.settings-dialog {
+  width: min(29rem, calc(100% - 2rem));
+  padding: clamp(1rem, 4vw, 1.65rem);
+  text-align: left;
+}
+
+.settings-heading,
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.settings-heading h2 {
+  margin: 0;
+  font-size: 1.85rem;
+}
+
+.settings-section {
+  display: grid;
+  gap: .65rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #fff3e033;
+}
+
+.settings-section h3 {
+  font: 500 1.1rem "Fredoka", sans-serif;
+}
+
+.settings-section label,
+.settings-section output {
+  color: var(--cream-soft);
+  font-size: .9rem;
+}
+
+#sfx-enabled {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+#sfx-enabled,
+#sfx-volume { accent-color: #ffb36b; }
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+#save-code {
+  width: 100%;
+  min-height: 4.5rem;
+  resize: vertical;
+  border: 1px solid #fff3e050;
+  border-radius: .55rem;
+  padding: .6rem;
+  background: #1d130f;
+  color: var(--cream);
+  font: .85rem/1.4 ui-monospace, monospace;
+}
+
+#save-code::placeholder { color: #d4b8a4; }
+#save-status { margin: 0; }
+#save-status:empty { display: none; }

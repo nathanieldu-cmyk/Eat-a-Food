@@ -57,7 +57,7 @@ function boot(saved) {
     renderPotionStatus = () => {};
     renderShop = () => {};
     globalThis.api = { save, state, net, bankPendingFoods, pullFood,
-      loadSave, persistSave, endRun, addPoints, restoreCarriedPoints, updateHud, tierByName, rollRunGoldBentoCount, rollRunRainbowBentoCount, storeBento, rollBentoType, rollRunBentoCount, addBento, advanceBento, bentoInventoryCount, buyBento, skipBento, openBento, BENTO_UNLOCK_MS, BENTO_BASE_CHANCES, permanentLuckBonus, totalLuckBonus, bentoRarityChances, bentoLuckLine, bentoOddsHtml, bentoLuckBonus };
+      loadSave, makeSaveCode, readSaveCode, persistSave, endRun, recoverInterruptedRun, addPoints, restoreCarriedPoints, updateHud, tierByName, rollRunGoldBentoCount, rollRunRainbowBentoCount, storeBento, rollBentoType, rollRunBentoCount, addBento, advanceBento, bentoInventoryCount, buyBento, skipBento, openBento, BENTO_UNLOCK_MS, BENTO_BASE_CHANCES, permanentLuckBonus, totalLuckBonus, bentoRarityChances, bentoLuckLine, bentoOddsHtml, bentoLuckBonus };
     return;
     ${marker}
   `), context);
@@ -780,4 +780,64 @@ test('an already-open tab cannot replace a newer save when ending a run', () => 
   assert.equal(reopened.save.inventory.Cheese, 2);
   reopened.save.diamonds += 1;
   assert.equal(reopened.persistSave(), true);
+});
+
+test('copyable save backups round-trip complete progress through the save loader', () => {
+  const source = boot();
+  source.save.inventory.Cheese = 3;
+  source.save.discovered.Cheese = true;
+  source.save.equipped = 'Cheese';
+  source.save.diamonds = 500;
+  source.save.bestRun = 40;
+  source.save.carryPoints = 321;
+  source.save.bento.opened = 8;
+  source.save.relics.items['rare:spoon'] = 2;
+  source.save.relics.equipped = 'rare:spoon';
+  source.save.giveawayClaims['past-event'] = true;
+  const code = source.makeSaveCode();
+  const target = boot();
+  const restored = JSON.parse(JSON.stringify(target.readSaveCode(code)));
+  assert.deepEqual(restored, JSON.parse(JSON.stringify(source.save)));
+  assert.equal(target.save.diamonds, 0, 'reading a backup does not write it');
+
+  const malformed = JSON.parse(code);
+  malformed.progress.inventory = {};
+  assert.equal(target.readSaveCode(JSON.stringify(malformed)), null);
+  malformed.progress.inventory = {Peanut: -1};
+  assert.equal(target.readSaveCode(JSON.stringify(malformed)), null);
+  assert.equal(target.readSaveCode('{"version":1,"progress":{}}'), null);
+  assert.equal(target.readSaveCode('bad paste'), null);
+});
+
+test('a backup can include points earned during a run', () => {
+  const source = boot();
+  source.state.running = true;
+  source.state.player = {tier: source.tierByName.Peanut};
+  source.addPoints(1350);
+  const restored = boot(source.readSaveCode(source.makeSaveCode()));
+  assert.equal(restored.save.pendingRun.carryPoints, 350);
+  restored.recoverInterruptedRun();
+  assert.equal(restored.save.diamonds, 1);
+  assert.equal(restored.save.carryPoints, 350);
+});
+
+test('backing up a run preserves the live event eligibility rules', () => {
+  const source = boot();
+  const now = Date.now();
+  source.state.running = true;
+  source.state.points = 1350;
+  source.state.foodsEarned = 1;
+  source.state.foodWeather = ['triple-diamonds'];
+  source.state.foodWeatherEvents = [{type: 'triple-diamonds', startsAt: now - 1000, endsAt: now + 60_000}];
+
+  for (const [start, expectedDiamonds] of [[now - 2000, 1], [now - 500, 3]]) {
+    source.state.runStartedAtEpoch = start;
+    const restored = boot(source.readSaveCode(source.makeSaveCode()));
+    restored.recoverInterruptedRun();
+    assert.equal(restored.save.diamonds, expectedDiamonds);
+    assert.equal(restored.save.carryPoints, 350);
+    assert.equal(restored.save.pendingRun, undefined);
+  }
+  assert.deepEqual(source.state.foodWeather, ['triple-diamonds']);
+  assert.equal(source.save.diamonds, 0);
 });

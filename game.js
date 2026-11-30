@@ -179,6 +179,8 @@
   let storedSaveData = null;
   let saveOutdated = false;
   const SAVE_VERSION = 2;
+  const SAVE_BACKUP_FORMAT = "eat-a-food-save";
+  const MAX_SAVE_BACKUP_SIZE = 6 * 1024 * 1024;
   const TUTORIAL_STEPS = ["start", "collect", "end-run", "inventory", "equip", "close-inventory", "shop", "bento", "potions", "close-shop", "craft", "craft-info", "close-craft", "multiplayer", "multiplayer-info", "finish", "done"];
   const LUCK_BASE = 1;
   const LUCK_EVERY = 10;
@@ -549,73 +551,128 @@
     return best || FOOD_TIERS[0];
   }
 
+  function normalizeSave(parsed) {
+    const next = defaultSave();
+    // Saves from before the tutorial belong to returning players.
+    next.tutorial = {step: TUTORIAL_STEPS.includes(parsed.tutorial?.step) ? parsed.tutorial.step : "done",
+      completed: parsed.tutorial?.completed === true || (parsed.relics?.schema !== 2 && parsed.tutorial?.step === "done")};
+    next.firstRunRewardClaimed = parsed.firstRunRewardClaimed !== false;
+    const fromVersion = Number(parsed.version || 1);
+    let renamed = false;
+    if (parsed.inventory && typeof parsed.inventory === "object") {
+      next.inventory = {};
+      for (const [rawName, count] of Object.entries(parsed.inventory)) {
+        const n = Math.floor(Number(count) || 0);
+        const name = renameSheetFood(migrateFoodName(rawName, fromVersion));
+        if (name !== rawName) renamed = true;
+        if (n <= 0 || !tierByName[name]) continue;
+        next.inventory[name] = (next.inventory[name] || 0) + n;
+      }
+      if (Object.keys(next.inventory).length === 0) next.inventory = { Peanut: 1 };
+    }
+    next.relics = window.GameRelics.normalize(parsed.relics, {completedTutorial: next.tutorial.completed, food: parsed.equipped});
+    const equippedName = renameSheetFood(migrateFoodName(parsed.equipped || "", fromVersion));
+    if (equippedName !== (parsed.equipped || "")) renamed = true;
+    if (equippedName && next.inventory[equippedName]) {
+      next.equipped = equippedName;
+    } else {
+      next.equipped = pickBestFromInventory(next.inventory).name;
+    }
+    next.bestRun = Math.max(0, Number(parsed.bestRun || 0));
+    const carried = Number(parsed.carryPoints);
+    next.carryPoints = Number.isFinite(carried) && carried >= 0
+      ? carried % POINTS_PER_FOOD : 0;
+    const pending = parsed.pendingRun;
+    if (Number.isFinite(pending?.points) && pending.points >= 0 &&
+        Number.isFinite(pending.carryPoints) && pending.carryPoints >= 0 &&
+        Array.isArray(pending.foodWeather)) {
+      next.pendingRun = {
+        points: pending.points,
+        carryPoints: pending.carryPoints % POINTS_PER_FOOD,
+        foodWeather: pending.foodWeather,
+        relicKey: window.GameRelics.parseKey(pending.relicKey) ? pending.relicKey : null,
+        bentoFrenzy: pending.bentoFrenzy === true,
+      };
+    }
+    next.diamonds = Math.max(0, Math.floor(Number(parsed.diamonds) || 0));
+    next.potions = readPotionBag(parsed.potions);
+    next.activePotions = readActivePotions(parsed.activePotions, parsed.readyPotions);
+    next.bento = readBento(parsed.bento);
+    const bentoOverflow = parsed.bento && (Number(parsed.bento.locked) || 0) + (Number(parsed.bento.ready) || 0) > BENTO_MAX_BOXES;
+    next.version = SAVE_VERSION;
+    const hadReady = Object.values(readPotionBag(parsed.readyPotions)).some((count) => count > 0);
+    const retiredFlagsMissing = !parsed.grantedGoldenCosmicFeast || !parsed.grantedRamen ||
+      !parsed.clearedToCracker || !parsed.keptSingleCracker;
+    next.giveawayClaims = Object.fromEntries(Object.entries(parsed.giveawayClaims || {}).filter(([id, claimed]) => /^[a-zA-Z0-9-]{1,100}$/.test(id) && claimed === true));
+    next.discovered = {};
+    const rawDiscovered = Array.isArray(parsed.discovered)
+      ? parsed.discovered
+      : parsed.discovered && typeof parsed.discovered === "object"
+        ? Object.keys(parsed.discovered).filter((key) => parsed.discovered[key])
+        : [];
+    for (const rawName of rawDiscovered) {
+      const name = renameSheetFood(migrateFoodName(String(rawName), fromVersion));
+      if (name !== String(rawName)) renamed = true;
+      if (tierByName[name]) next.discovered[name] = true;
+    }
+    for (const [name, count] of Object.entries(next.inventory)) {
+      if (count > 0 && tierByName[name]) next.discovered[name] = true;
+    }
+    const migrated = retiredFlagsMissing || fromVersion < SAVE_VERSION || hadReady ||
+      renamed || bentoOverflow || parsed.relics?.schema !== window.GameRelics.config.schema;
+    return {data: next, migrated};
+  }
+
   function loadSave() {
     try {
       storedSaveData = localStorage.getItem(STORAGE_KEY);
       if (!storedSaveData) return defaultSave();
-      const parsed = JSON.parse(storedSaveData);
-      const next = defaultSave();
-      // Saves from before the tutorial belong to returning players.
-      next.tutorial = {step: TUTORIAL_STEPS.includes(parsed.tutorial?.step) ? parsed.tutorial.step : "done",
-        completed: parsed.tutorial?.completed === true || (parsed.relics?.schema !== 2 && parsed.tutorial?.step === "done")};
-      next.firstRunRewardClaimed = parsed.firstRunRewardClaimed !== false;
-      const fromVersion = Number(parsed.version || 1);
-      let renamed = false;
-      if (parsed.inventory && typeof parsed.inventory === "object") {
-        next.inventory = {};
-        for (const [rawName, count] of Object.entries(parsed.inventory)) {
-          const n = Math.floor(Number(count) || 0);
-          const name = renameSheetFood(migrateFoodName(rawName, fromVersion));
-          if (name !== rawName) renamed = true;
-          if (n <= 0 || !tierByName[name]) continue;
-          next.inventory[name] = (next.inventory[name] || 0) + n;
-        }
-        if (Object.keys(next.inventory).length === 0) next.inventory = { Peanut: 1 };
-      }
-      next.relics = window.GameRelics.normalize(parsed.relics, {completedTutorial: next.tutorial.completed, food: parsed.equipped});
-      const equippedName = renameSheetFood(migrateFoodName(parsed.equipped || "", fromVersion));
-      if (equippedName !== (parsed.equipped || "")) renamed = true;
-      if (equippedName && next.inventory[equippedName]) {
-        next.equipped = equippedName;
-      } else {
-        next.equipped = pickBestFromInventory(next.inventory).name;
-      }
-      next.bestRun = Math.max(0, Number(parsed.bestRun || 0));
-      const carried = Number(parsed.carryPoints);
-      next.carryPoints = Number.isFinite(carried) && carried >= 0
-        ? carried % POINTS_PER_FOOD : 0;
-      next.diamonds = Math.max(0, Math.floor(Number(parsed.diamonds) || 0));
-      next.potions = readPotionBag(parsed.potions);
-      next.activePotions = readActivePotions(parsed.activePotions, parsed.readyPotions);
-      next.bento = readBento(parsed.bento);
-      const bentoOverflow = parsed.bento && (Number(parsed.bento.locked) || 0) + (Number(parsed.bento.ready) || 0) > BENTO_MAX_BOXES;
-      next.version = SAVE_VERSION;
-      const hadReady = Object.values(readPotionBag(parsed.readyPotions)).some((count) => count > 0);
-      const retiredFlagsMissing = !parsed.grantedGoldenCosmicFeast || !parsed.grantedRamen ||
-        !parsed.clearedToCracker || !parsed.keptSingleCracker;
-      next.giveawayClaims = Object.fromEntries(Object.entries(parsed.giveawayClaims || {}).filter(([id, claimed]) => /^[a-zA-Z0-9-]{1,100}$/.test(id) && claimed === true));
-      next.discovered = {};
-      const rawDiscovered = Array.isArray(parsed.discovered)
-        ? parsed.discovered
-        : parsed.discovered && typeof parsed.discovered === "object"
-          ? Object.keys(parsed.discovered).filter((key) => parsed.discovered[key])
-          : [];
-      for (const rawName of rawDiscovered) {
-        const name = renameSheetFood(migrateFoodName(String(rawName), fromVersion));
-        if (name !== String(rawName)) renamed = true;
-        if (tierByName[name]) next.discovered[name] = true;
-      }
-      for (const [name, count] of Object.entries(next.inventory)) {
-        if (count > 0 && tierByName[name]) next.discovered[name] = true;
-      }
-      if (retiredFlagsMissing || fromVersion < SAVE_VERSION || hadReady ||
-          renamed || bentoOverflow || parsed.relics?.schema !== window.GameRelics.config.schema) {
-        try { writeSave(next); }
+      const {data, migrated} = normalizeSave(JSON.parse(storedSaveData));
+      if (migrated) {
+        try { writeSave(data); }
         catch (error) { console.warn("Save migration could not be persisted:", error); }
       }
-      return next;
+      return data;
     } catch {
       return defaultSave();
+    }
+  }
+
+  function makeSaveCode() {
+    const progress = state.running ? {
+      ...save,
+      pendingRun: {
+        points: state.points,
+        carryPoints: (state.points * foodGainFactor()) % POINTS_PER_FOOD,
+        relicKey: state.runRelicKey,
+        ...runRewardWeather(),
+      },
+    } : save;
+    return JSON.stringify({format: SAVE_BACKUP_FORMAT, version: 1, progress});
+  }
+
+  function readSaveCode(code) {
+    if (!code.trim() || code.length > MAX_SAVE_BACKUP_SIZE) return null;
+    try {
+      const backup = JSON.parse(code);
+      const progress = backup?.progress;
+      const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+      const isCount = value => Number.isSafeInteger(value) && value >= 0;
+      if (backup?.format !== SAVE_BACKUP_FORMAT || backup.version !== 1 || !isRecord(progress) ||
+          !Number.isInteger(progress.version) || progress.version < 1 || progress.version > SAVE_VERSION ||
+          !isRecord(progress.inventory) || !isRecord(progress.relics) || !isRecord(progress.tutorial) ||
+          !isRecord(progress.bento) || !isRecord(progress.potions) || !isRecord(progress.activePotions) ||
+          typeof progress.equipped !== "string" || !isCount(progress.diamonds) || !isCount(progress.bestRun) ||
+          !Number.isFinite(progress.carryPoints) || progress.carryPoints < 0) return null;
+      const owned = Object.entries(progress.inventory);
+      if (!owned.every(([, count]) => isCount(count)) ||
+          !owned.some(([name, count]) => count > 0 && Object.hasOwn(tierByName,
+            renameSheetFood(migrateFoodName(name, progress.version))))) return null;
+      // Backups already use activePotions. Do not replay legacy staged potions from imported text.
+      const {data} = normalizeSave({...progress, readyPotions: undefined});
+      return data;
+    } catch {
+      return null;
     }
   }
 
@@ -1337,7 +1394,7 @@
     return (weather === "shadow" ? shadowByBase[base] : weather === "rainbow" ? shinyByBase[base] : goldenByBase[base]) || food;
   }
 
-  function bankPendingFoods() {
+  function bankPendingFoods({persist = true} = {}) {
     const gained = [];
     for (let i = 0; i < state.foodsEarned; i++) {
       const food = applyFoodWeather(pullFood(save.firstRunRewardClaimed ? null : "Peanut", state.runRelicKey), state.foodWeather[i]);
@@ -1349,7 +1406,7 @@
     if (!save.inventory[save.equipped]) {
       save.equipped = Object.keys(save.inventory)[0] || "Peanut";
     }
-    persistSave();
+    if (persist) persistSave();
     return gained;
   }
 
@@ -4322,17 +4379,33 @@
     targetEl.classList.remove("hidden");
   }
 
-  function endRun(wipedOut = false) {
+  function runRewardWeather(endedAt = Date.now()) {
+    const bentoEvent = window.GameWeather?.event?.();
+    const bentoFrenzy = (bentoEvent?.type === "bento-frenzy" && eligibleRunEvent(bentoEvent, endedAt)) ||
+      state.foodWeather.some((type, i) => type === "bento-frenzy" && eligibleRunEvent(state.foodWeatherEvents[i], endedAt));
+    const foodWeather = state.foodWeather.map((type, i) =>
+      state.foodWeatherEvents[i]?.type === type && eligibleRunEvent(state.foodWeatherEvents[i], endedAt) ? type : "clear");
+    return {bentoFrenzy, foodWeather};
+  }
+
+  function recoverInterruptedRun() {
+    const pending = save.pendingRun;
+    if (!pending) return;
+    state.running = true;
+    state.points = pending.points;
+    state.foodWeather = pending.foodWeather;
+    state.foodsEarned = pending.foodWeather.length;
+    state.runRelicKey = pending.relicKey;
+    endRun(false, pending);
+  }
+
+  function endRun(wipedOut = false, pending = null) {
     closeRelics();
     resetTouchControls();
     if (!state.running) return;
     if (wipedOut) window.GameSfx?.play("death");
-    const endedAt = Date.now();
-    const bentoEvent = window.GameWeather?.event?.();
-    const bentoFrenzy = (bentoEvent?.type === "bento-frenzy" && eligibleRunEvent(bentoEvent, endedAt)) ||
-      state.foodWeather.some((type, i) => type === "bento-frenzy" && eligibleRunEvent(state.foodWeatherEvents[i], endedAt));
-    state.foodWeather = state.foodWeather.map((type, i) =>
-      state.foodWeatherEvents[i]?.type === type && eligibleRunEvent(state.foodWeatherEvents[i], endedAt) ? type : "clear");
+    const {bentoFrenzy, foodWeather} = pending ?? runRewardWeather();
+    state.foodWeather = foodWeather;
     state.running = false;
     state.runStartedAt = null;
     state.runStartedAtEpoch = null;
@@ -4345,11 +4418,11 @@
     peanutMeterHintEl.classList.remove("active");
     peanutMeterHintEl.setAttribute("aria-hidden", "true");
 
-    save.carryPoints = (state.points * foodGainFactor()) % POINTS_PER_FOOD;
+    save.carryPoints = pending?.carryPoints ?? (state.points * foodGainFactor()) % POINTS_PER_FOOD;
 
     const earned = state.foodsEarned;
     const seenBefore = new Set(Object.keys(save.discovered || {}));
-    const banked = bankPendingFoods();
+    const banked = bankPendingFoods({persist: false});
     if (banked.length) window.GameSfx?.play("collect", wipedOut ? .6 : 0);
     for (const name of banked) rememberFood(name);
     renderPullResults(banked, seenBefore);
@@ -4395,6 +4468,7 @@
         ? ` 🍱 You earned ${normalBentoCount} normal bento box${normalBentoCount === 1 ? "" : "es"}, inventory is full.`
         : ` 🍱 You earned ${normalBentoCount} normal bento box${normalBentoCount === 1 ? "" : "es"}! Check the shop to unlock them.`
       : "";
+    delete save.pendingRun;
     persistSave();
     renderDiamonds();
     renderPotionStatus();
@@ -5968,6 +6042,71 @@
   };
   relicModal.addEventListener("click", onRelicPackAction);
   const MOVE_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"]);
+  const settingsDialog = document.getElementById("settings-dialog");
+  const saveCodeEl = document.getElementById("save-code");
+  const saveStatusEl = document.getElementById("save-status");
+  const saveFileEl = document.getElementById("save-file");
+  document.getElementById("settings-btn").addEventListener("click", () => {
+    moveKeys.clear();
+    resetTouchControls();
+    saveStatusEl.textContent = "";
+    settingsDialog.showModal();
+  });
+  document.getElementById("save-copy").addEventListener("click", async () => {
+    const code = makeSaveCode();
+    saveCodeEl.value = code;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(code);
+      saveStatusEl.textContent = "Save copied.";
+    } catch {
+      saveCodeEl.focus();
+      saveCodeEl.select();
+      saveStatusEl.textContent = "Save code selected. Copy it to keep a backup.";
+    }
+  });
+  document.getElementById("save-download").addEventListener("click", () => {
+    const data = new Blob([makeSaveCode()], {type: "text/plain;charset=utf-8"});
+    const url = URL.createObjectURL(data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "eat-a-food-save.txt";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  document.getElementById("save-open-file").addEventListener("click", () => saveFileEl.click());
+  saveFileEl.addEventListener("change", async () => {
+    const file = saveFileEl.files[0];
+    if (!file) return;
+    try {
+      if (file.size > MAX_SAVE_BACKUP_SIZE) throw new Error("File too large");
+      const code = await file.text();
+      if (saveFileEl.files[0] !== file) return;
+      saveCodeEl.value = code;
+      saveStatusEl.textContent = "Save file loaded. Select Restore Save to apply it.";
+    } catch {
+      saveStatusEl.textContent = "Couldn't read that save file.";
+    } finally {
+      if (saveFileEl.files[0] === file) saveFileEl.value = "";
+    }
+  });
+  document.getElementById("save-restore").addEventListener("click", () => {
+    const restored = readSaveCode(saveCodeEl.value);
+    if (!restored) {
+      saveStatusEl.textContent = "Enter a valid Eat a Food save code.";
+      return;
+    }
+    if (!window.confirm("Replace your current progress with this backup?")) return;
+    try {
+      if (!writeSave(restored)) return;
+    } catch {
+      saveStatusEl.textContent = "Couldn't save this backup. Your current save is still in place.";
+      return;
+    }
+    saveOutdated = true;
+    window.location.reload();
+  });
+
   window.addEventListener("storage", event => {
     if (event.storageArea === localStorage && (event.key === STORAGE_KEY || event.key === null) &&
         localStorage.getItem(STORAGE_KEY) !== storedSaveData) {
@@ -5977,7 +6116,7 @@
     }
   });
   window.addEventListener("keydown", (e) => {
-    if (saveOutdated) return;
+    if (saveOutdated || settingsDialog.open) return;
     if (e.key === "Escape") {
         closeRelics();
       closeShop();
@@ -6012,6 +6151,7 @@
     closeMultiplayer: closeMulti,
   };
   enterLobby();
+  recoverInterruptedRun();
   updateHud();
   resumePendingNet();
   initView().catch((err) => {

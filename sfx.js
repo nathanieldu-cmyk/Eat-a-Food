@@ -22,10 +22,12 @@
     for (let pulse=1;pulse<=3;pulse++) sounds[`relic-tick-${rarity}-${pulse}`] = [[95+rank*10,.13,0,'triangle',55],[360+rank*45+pulse*90,.10+pulse*.02,.025,'sine',430+rank*55+pulse*110]];
     sounds[`relic-reveal-${rarity}`] = fanfare.slice(0,3+Math.floor(rank/1.5)).map((frequency,index)=>[frequency,.25+rank*.06,index*.065,'sine']);
   }
-  const button = document.getElementById('sfx-toggle');
+  const enabled = document.getElementById('sfx-enabled');
+  const volumeInput = document.getElementById('sfx-volume');
+  const volumeLabel = document.getElementById('sfx-volume-label');
   const active = new Set();
   const lastOrb = new Map();
-  let context = null, noiseBuffer = null;
+  let context = null, masterGain = null, noiseBuffer = null;
   const mythicSample = {url:'audio/relic-mythic-continuous.wav?v=10', buffer:null, promise:null};
   const mythicImpactOffset = 2.3;
   let mythicVoice = null, secretVoice = null;
@@ -33,7 +35,12 @@
   let unlocked = false;
   let muted = false;
   let packOpening = false;
-  try { muted = localStorage.getItem('eatAFoodSfxMuted') === 'true'; } catch (_) {}
+  let volume = 100;
+  try {
+    muted = localStorage.getItem('eatAFoodSfxMuted') === 'true';
+    const storedVolume = localStorage.getItem('eatAFoodSfxVolume');
+    if (storedVolume != null && /^\d{1,3}$/.test(storedVolume)) volume = Math.min(100, Number(storedVolume));
+  } catch (_) {}
 
   function stopVoice(voice) {
     if (!active.delete(voice)) return;
@@ -49,7 +56,12 @@
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!AudioContext) return false;
-      if (!context) context = new AudioContext();
+      if (!context) {
+        context = new AudioContext();
+        masterGain = context.createGain();
+        masterGain.gain.value = volume / 100;
+        masterGain.connect(context.destination);
+      }
       if (context.state === 'suspended' || context.state === 'interrupted') context.resume().catch(() => {});
       return context.state !== 'closed';
     } catch (_) { return false; }
@@ -106,7 +118,7 @@
       // Keep the recording in place when the visual flip is delayed slightly.
       const at = context.currentTime + Math.max(0, delay);
       gain.gain.setValueAtTime(1, at);
-      source.connect(gain); gain.connect(context.destination);
+      source.connect(gain); gain.connect(masterGain);
       source.onended = () => { active.delete(voice); if (mythicVoice === voice) mythicVoice = null; source.disconnect(); gain.disconnect(); };
       source.start(at, offset); source.stop(at + buffer.duration - offset + .015);
     }
@@ -125,7 +137,7 @@
       voice.osc = source; voice.gain = gain; source.buffer = buffer;
       const offset = name === 'relic-secret-impact' ? (window.GameRelicReveal?.revealTimings?.secret || 10680) / 1000 : 0;
       const at = context.currentTime + Math.max(0, delay);
-      gain.gain.setValueAtTime(1, at); source.connect(gain); gain.connect(context.destination);
+      gain.gain.setValueAtTime(1, at); source.connect(gain); gain.connect(masterGain);
       source.onended = () => { active.delete(voice); if (secretVoice === voice) secretVoice = null; source.disconnect(); gain.disconnect(); };
       source.start(at, offset); source.stop(at + buffer.duration - offset + .015);
     }
@@ -172,7 +184,7 @@
       gain.gain.exponentialRampToValueAtTime(.09 * volume * level, start + Math.max(.001, Math.min(attack, duration - .01)));
       gain.gain.exponentialRampToValueAtTime(.0001 * volume, start + duration);
       if (filter) { osc.connect(filter); filter.connect(gain); } else osc.connect(gain);
-      gain.connect(context.destination);
+      gain.connect(masterGain);
       const voice = {osc, gain, filter};
       active.add(voice); voices.push(voice);
       osc.onended = () => { active.delete(voice); osc.disconnect(); filter?.disconnect(); gain.disconnect(); };
@@ -182,21 +194,24 @@
     return () => { for (const voice of voices) stopVoice(voice); };
   }
 
-  function render() {
-    button.textContent = muted ? '🔕' : '🔔';
-    button.setAttribute('aria-pressed', String(!muted));
-    button.title = muted ? 'Unmute sound effects' : 'Mute sound effects';
-  }
+  enabled.checked = !muted;
+  volumeInput.value = String(volume);
+  volumeLabel.value = `${volume}%`;
 
   function activate() { unlocked = true; wake(); }
   document.addEventListener('pointerdown', activate, {passive:true});
   document.addEventListener('keydown', activate);
-  button.addEventListener('click', () => {
+  enabled.addEventListener('change', () => {
     unlocked = true;
-    muted = !muted;
+    muted = !enabled.checked;
     try { localStorage.setItem('eatAFoodSfxMuted', String(muted)); } catch (_) {}
     if (muted) stopAll(); else wake();
-    render();
+  });
+  volumeInput.addEventListener('input', () => {
+    volume = Number(volumeInput.value);
+    volumeLabel.value = `${volume}%`;
+    if (masterGain) masterGain.gain.value = volume / 100;
+    try { localStorage.setItem('eatAFoodSfxVolume', String(volume)); } catch (_) {}
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -207,5 +222,4 @@
   });
   window.addEventListener('pagehide', stopAll);
   window.GameSfx = {play, prepareMythic, prepareSecret, setPackOpening(active) { packOpening = !!active; if (packOpening) { stopAll(); lastOrb.clear(); prepareMythic(); } }};
-  render();
 })();
