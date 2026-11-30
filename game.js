@@ -413,7 +413,7 @@
   // Commons and uncommons are left out, so bento boxes never give them.
   const BENTO_BASE_CHANCES = { rare: 69, epic: 29.5, legendary: 1, mythic: 0.5 };
   // Percent added for every +100% permanent luck, taken only from Rare.
-  const BENTO_CHANCE_PER_100_LUCK = { epic: 1.5, legendary: 0.5, mythic: 0.1 };
+  const BENTO_CHANCE_PER_100_LUCK = { epic: 1, legendary: 0.25, mythic: 0.1 };
   const BENTO_CHANCE_CAPS = { epic: 40, legendary: 10 };
 
   function emptyBento() {
@@ -3682,7 +3682,7 @@
       const rarity = RARITIES[i];
       const pct = chances[rarity.id] || 0;
       if (pct < 0.01) continue;
-      const shown = String(Number(pct.toFixed(1)));
+      const shown = String(Number(pct.toFixed(2)));
       parts.push(`<span class="rarity-${rarity.id}">${rarity.label} ${shown}%</span>`);
     }
     return `Each food: ${parts.join(" · ")}`;
@@ -3692,7 +3692,7 @@
     const hundreds = permanentLuckBonus();
     const chances = bentoRarityChances();
     const extras = Object.entries(BENTO_CHANCE_PER_100_LUCK)
-      .map(([id]) => `+${(chances[id] - BENTO_BASE_CHANCES[id]).toFixed(1)}% ${rarityById[id].label.toLowerCase()}`)
+      .map(([id]) => `+${Number((chances[id] - BENTO_BASE_CHANCES[id]).toFixed(2))}% ${rarityById[id].label.toLowerCase()}`)
       .join(" and ");
     return `Your +${Math.round(hundreds * 100).toLocaleString()}% permanent luck adds ${extras}.`;
   }
@@ -3714,8 +3714,8 @@
       ${goldCount || rainbowCount ? `<p>${goldCount} Gold · ${rainbowCount} Rainbow</p>` : ""}
       <p class="bento-timer">${bentoTimerText()}</p>
       <p class="bento-luck">Opened ${bento.opened.toLocaleString()} · +${Math.round(bentoLuckBonus() * 100)}% luck forever.</p>
-      ${Object.keys(BENTO_CHANCE_PER_100_LUCK).map(id => `<p class="bento-luck">Odds bonus: +${(bentoRarityChances()[id] - BENTO_BASE_CHANCES[id]).toFixed(1)}% ${rarityById[id].label}</p>`).join("")}
-      ${[["rare", "epic"], ["legendary", "mythic"]].map(ids => `<p class="bento-odds">${ids.map(id => `<span class="rarity-${id}">${rarityById[id].label} ${Number(bentoRarityChances()[id].toFixed(1))}%</span>`).join(" · ")}</p>`).join("")}
+      ${Object.keys(BENTO_CHANCE_PER_100_LUCK).map(id => `<p class="bento-luck">Odds bonus: +${Number((bentoRarityChances()[id] - BENTO_BASE_CHANCES[id]).toFixed(2))}% ${rarityById[id].label}</p>`).join("")}
+      ${[["rare", "epic"], ["legendary", "mythic"]].map(ids => `<p class="bento-odds">${ids.map(id => `<span class="rarity-${id}">${rarityById[id].label} ${Number(bentoRarityChances()[id].toFixed(2))}%</span>`).join(" · ")}</p>`).join("")}
     `;
     const actions = row.querySelector(".shop-actions");
     const full = bentoInventoryCount() >= BENTO_MAX_BOXES;

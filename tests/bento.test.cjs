@@ -597,8 +597,8 @@ test('Epic, Legendary and Mythic bonuses come only from Rare, respect caps, and 
       for (const name of Object.keys(g.tierByName).slice(0, types)) g.save.inventory[name] = 1;
       g.save.bento.opened = opened;
       const luck = g.permanentLuckBonus();
-      const epicBonus = Math.min(10.5, luck * 1.5);
-      const legendaryBonus = Math.min(9, luck * 0.5);
+      const epicBonus = Math.min(10.5, luck);
+      const legendaryBonus = Math.min(9, luck * 0.25);
       const mythicBonus = Math.min(69 - epicBonus - legendaryBonus, luck * 0.1);
       const odds = g.bentoRarityChances();
       near(odds.epic, 29.5 + epicBonus);
@@ -611,9 +611,9 @@ test('Epic, Legendary and Mythic bonuses come only from Rare, respect caps, and 
       const beforePotion = JSON.stringify(odds);
       g.save.activePotions.luck = { endsAt: Date.now() + 60000, stacks: 5 };
       assert.equal(JSON.stringify(g.bentoRarityChances()), beforePotion);
-      assert.ok(g.bentoOddsHtml().includes(`Epic ${Number(odds.epic.toFixed(1))}%`));
+      assert.ok(g.bentoOddsHtml().includes(`Epic ${Number(odds.epic.toFixed(2))}%`));
       assert.match(g.bentoLuckLine(), /% mythic\.$/);
-      if (odds.rare === 0) assert.match(g.bentoLuckLine(), /adds \+10.5% epic and \+9.0% legendary and \+49.5% mythic/);
+      if (odds.rare === 0) assert.match(g.bentoLuckLine(), /adds \+10.5% epic and \+9% legendary and \+49.5% mythic/);
     }
   }
 });
@@ -622,15 +622,18 @@ test('approved base rates sum to 100 and capped chances never decrease as luck g
   const g = boot();
   assert.deepEqual({ ...g.BENTO_BASE_CHANCES }, { rare: 69, epic: 29.5, legendary: 1, mythic: 0.5 });
   near(Object.values(g.BENTO_BASE_CHANCES).reduce((sum, chance) => sum + chance, 0), 100);
+  assert.match(g.bentoLuckLine(), /adds \+1% epic and \+0.25% legendary and \+0.1% mythic/);
+  assert.ok(g.bentoOddsHtml().includes('Legendary 1.25%'));
   let previous = null;
   for (const [opened, rare, epic, legendary, mythic] of [
-    [0, 66.9, 31, 1.5, 0.6],
-    [119, 54.405, 39.925, 4.475, 1.195],
-    [120, 54.3, 40, 4.5, 1.2],
-    [121, 54.27, 40, 4.525, 1.205],
-    [339, 47.73, 40, 9.975, 2.295],
-    [340, 47.7, 40, 10, 2.3],
-    [341, 47.695, 40, 10, 2.305],
+    [0, 67.65, 30.5, 1.25, 0.6],
+    [20, 66.3, 31.5, 1.5, 0.7],
+    [189, 54.8925, 39.95, 3.6125, 1.545],
+    [190, 54.825, 40, 3.625, 1.55],
+    [191, 54.8075, 40, 3.6375, 1.555],
+    [699, 45.9175, 40, 9.9875, 4.095],
+    [700, 45.9, 40, 10, 4.1],
+    [701, 45.895, 40, 10, 4.105],
     [9879, 0.005, 40, 10, 49.995],
     [9880, 0, 40, 10, 50],
     [9881, 0, 40, 10, 50],
