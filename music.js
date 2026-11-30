@@ -4,7 +4,7 @@
     run: new Audio("audio/monkeys-spinning-monkeys.mp3"),
   };
   const titles = { lobby: "Bossa Antigua", run: "Monkeys Spinning Monkeys" };
-  const button = document.getElementById("music-toggle");
+  const enabled = document.getElementById("music-enabled");
   let mode = "lobby";
   let unlocked = false;
   let muted = false;
@@ -20,9 +20,8 @@
   }
 
   function sync() {
-    button.textContent = muted ? "🔇" : "🔊";
-    button.setAttribute("aria-pressed", String(!muted));
-    button.title = `${muted ? "Unmute" : "Mute"} music · ${titles[mode]}`;
+    enabled.checked = !muted;
+    enabled.title = titles[mode];
     for (const [name, track] of Object.entries(tracks)) {
       if (name !== mode || muted || packOpening || !unlocked || document.hidden) {
         track.pause();
@@ -42,14 +41,14 @@
   }
 
   function activate(event) {
-    if (event.target?.closest?.("#music-toggle")) return;
+    if (event.target?.closest?.("#music-setting")) return;
     unlocked = true;
     sync();
   }
 
-  button.addEventListener("click", () => {
+  enabled.addEventListener("change", () => {
     unlocked = true;
-    muted = !muted;
+    muted = !enabled.checked;
     try { localStorage.setItem("eatAFoodMusicMuted", String(muted)); } catch (_) {}
     sync();
   });

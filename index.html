@@ -73,7 +73,6 @@
       <div class="stage-slot">
     <main class="stage">
       <button id="settings-btn" class="btn ghost small" type="button" aria-haspopup="dialog" aria-controls="settings-dialog">Settings</button>
-      <button id="music-toggle" class="music-toggle" type="button" aria-label="Music" aria-pressed="true" title="Mute music">🔊</button>
   <button id="index-btn" class="index-clipboard" type="button" aria-label="Food Index" aria-haspopup="dialog" aria-controls="index-modal" title="Food Index">
     <span id="index-count" class="clipboard-count">1/232</span>
     <span class="clipboard-label">Index</span>
@@ -121,11 +120,12 @@
       <h2 id="settings-title">Settings</h2>
       <form method="dialog"><button class="btn ghost small" type="submit" autofocus>Close</button></form>
     </div>
-    <section class="settings-section" aria-labelledby="sound-effects-title">
-      <h3 id="sound-effects-title">Sound effects</h3>
+    <section class="settings-section" aria-labelledby="audio-settings-title">
+      <h3 id="audio-settings-title">Audio</h3>
       <label class="settings-row"><span>Sound effects enabled</span><input id="sfx-enabled" type="checkbox" checked /></label>
       <label class="settings-row" for="sfx-volume"><span>Volume</span><output id="sfx-volume-label" for="sfx-volume">100%</output></label>
       <input id="sfx-volume" type="range" min="0" max="100" value="100" />
+      <label id="music-setting" class="settings-row"><span>Music enabled</span><input id="music-enabled" type="checkbox" checked /></label>
     </section>
     <section class="settings-section" aria-labelledby="save-settings-title">
       <h3 id="save-settings-title">Game save</h3>
@@ -317,7 +317,7 @@
 
   <script src="save-crypto.js?v=1"></script>
   <script src="foods.js?v=32783f4f1709"></script>
-  <script src="music.js?v=3"></script>
+  <script src="music.js?v=4"></script>
   <script src="sfx.js?v=37"></script>
   <script src="weather.js?v=12"></script>
   <script src="relics.js?v=20"></script>
