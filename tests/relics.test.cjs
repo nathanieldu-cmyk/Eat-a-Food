@@ -121,7 +121,7 @@ test('Phantom Chopsticks boost rival points only and respect ten base food rewar
 test('Diamond Dish rounds the weather-inclusive bonus once on death and preserves relic ownership',()=>{
  const g=game('mythic:dish');g.state.foodsEarned=3;g.state.foodWeather=['triple-diamonds','triple-diamonds','triple-diamonds'];g.state.foodWeatherEvents=Array(3).fill({type:'triple-diamonds',startsAt:0,endsAt:180000});g.state.player=null;g.endRun(true);
  assert.equal(g.save.diamonds,14);assert.equal(g.save.relics.diamondCarry,undefined);assert.equal(g.save.relics.items['mythic:dish'],1);assert.equal(g.save.relics.equipped,'mythic:dish');g.endRun(true);assert.equal(g.save.diamonds,14);
- const reload=ctx.boot(JSON.parse(g.storage.get('sprinkleFeastSave')));assert.equal(reload.save.relics.diamondCarry,undefined);assert.equal(reload.save.relics.equipped,'mythic:dish');
+ const reload=ctx.boot(JSON.parse(g.storage.get('eatAFoodLastSave')));assert.equal(reload.save.relics.diamondCarry,undefined);assert.equal(reload.save.relics.equipped,'mythic:dish');
 });
 test('run relic stays locked across food changes, attempted equips and guest input updates',()=>{
  const g=game('rare:spoon');g.save.relics.items['mythic:chili']=1;assert.equal(g.relics.equip(g.save,'mythic:chili',g.state.running),false);
@@ -136,7 +136,7 @@ test('host applies Spoon and Chopsticks to guest point events once, with potion 
 test('tutorial finish unlocks the gift once, skipping does not, and replay does not renew a claim',()=>{
  const skipped=ctx.boot(undefined,true);skipped.setTutorialStep('done');assert.equal(skipped.save.relics.tutorialGiftEligible,false);
  const g=ctx.boot(undefined,true);g.setTutorialStep('finish');g.setTutorialStep('done');assert.equal(g.save.tutorial.completed,true);assert.equal(g.save.relics.tutorialGiftEligible,true);
- g.relics.claimTutorialPack(g.save,false,()=>0);g.persistSave();const reload=ctx.boot(JSON.parse(g.storage.get('sprinkleFeastSave')));reload.setTutorialStep('start');reload.setTutorialStep('finish');reload.setTutorialStep('done');assert.equal(reload.relics.claimTutorialPack(reload.save),null);
+ g.relics.claimTutorialPack(g.save,false,()=>0);g.persistSave();const reload=ctx.boot(JSON.parse(g.storage.get('eatAFoodLastSave')));reload.setTutorialStep('start');reload.setTutorialStep('finish');reload.setTutorialStep('done');assert.equal(reload.relics.claimTutorialPack(reload.save),null);
 });
 test('a confirmed guest run locks the host relic even if the lobby selection changed before confirmation',()=>{
  const source=fs.readFileSync(path.join(root,'game.js'),'utf8'),start=source.indexOf('  function guestBeginRun('),end=source.indexOf('\n  function ',start+1),noop=()=>{},element=()=>({classList:{add:noop},innerHTML:''});
@@ -228,7 +228,7 @@ test('five matching Mythics combine once into Godly, auto-equip, and survive the
  assert.equal(g.save.relics.equipped,'godly:fork');assert.equal(g.save.relics.items['mythic:fork'],0);
  assert.equal(g.save.relics.items['godly:fork'],1);assert.equal(g.save.diamonds,diamonds);
  assert.equal(g.relics.combine(g.save,'mythic:fork'),null);g.persistSave();
- const reloaded=ctx.boot(JSON.parse(g.storage.get('sprinkleFeastSave')));
+ const reloaded=ctx.boot(JSON.parse(g.storage.get('eatAFoodLastSave')));
  assert.equal(reloaded.save.relics.equipped,'godly:fork');assert.equal(reloaded.save.relics.items['godly:fork'],1);
  assert.equal(reloaded.save.relics.items['mythic:spoon'],4);assert.equal(reloaded.save.relics.items['secret:dragon'],1);
 });
@@ -384,7 +384,7 @@ test('Common and Godly Clover improve real banked food rolls after ending or dyi
   g.state.running=true;g.state.foodsEarned=1;g.state.foodWeather=['clear'];g.endRun(wipedOut);
   assert.equal(g.save.inventory[selected.boosted.name],selected.boosted.name==='Peanut'?2:1);assert.equal(g.save.inventory[selected.normal.name]||0,selected.normal.name==='Peanut'?1:0);
   near(g.totalLuckBonus(),g.permanentLuckBonus());assert.equal(g.save.relics.equipped,key);
-  const reloaded=ctx.boot(JSON.parse(g.storage.get('sprinkleFeastSave')));assert.equal(reloaded.save.relics.equipped,key);assert.equal(reloaded.save.relics.items[key],1);
+  const reloaded=ctx.boot(JSON.parse(g.storage.get('eatAFoodLastSave')));assert.equal(reloaded.save.relics.equipped,key);assert.equal(reloaded.save.relics.items[key],1);
  }
 });
 test('the run luck tooltip names the equipped Clover or Fortune rather than hardcoding a relic',()=>{

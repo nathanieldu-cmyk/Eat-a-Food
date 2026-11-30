@@ -114,7 +114,7 @@ test('weather is captured for each earned food, survives expiration, banks and d
    assert.equal(g.save.inventory['Golden Peanut'],2);
    assert.equal(g.save.inventory['Rainbow Peanut'],1);
    assert.equal(g.save.discovered['Golden Peanut'],true);assert.equal(g.save.discovered['Rainbow Peanut'],true);
-   const saved=JSON.parse(g.storage.get('sprinkleFeastSave'));
+   const saved=JSON.parse(g.storage.get('eatAFoodLastSave'));
    assert.equal(saved.inventory['Golden Peanut'],2);assert.equal(saved.inventory['Rainbow Peanut'],1);
    const before=JSON.stringify(saved.inventory);g.endRun(death);assert.equal(JSON.stringify(g.save.inventory),before);
  }
@@ -137,7 +137,7 @@ test('Double Foods keeps base counts and duplicates at collection while Triple D
    g.setWeather('clear');g.math.random=()=>.9;g.endRun(death);
    assert.equal(g.save.inventory.Peanut,before+7);assert.equal(g.save.diamonds,10);assert.equal(g.save.bestRun,6);
    assert.match(g.elements.get('overlay-msg').textContent,/Banked 7 foods and 10 diamonds/);
-   const saved=JSON.parse(g.storage.get('sprinkleFeastSave'));const reloaded=gameBoot(saved);
+   const saved=JSON.parse(g.storage.get('eatAFoodLastSave'));const reloaded=gameBoot(saved);
    assert.equal(reloaded.save.inventory.Peanut,before+7);assert.equal(reloaded.save.diamonds,10);
    g.endRun(death);assert.equal(g.save.diamonds,10);
  }
@@ -277,7 +277,7 @@ test('Frenzy doubles run rewards for every role and ending, preserves expiry eli
    g.math.random=()=>.9;g.endRun(died);
    assert.equal(g.save.bento.locked,2);assert.deepEqual(Array.from(g.save.bento.lockedTypes),['normal','normal']);
    assert.equal(g.save.inventory.Peanut,before+25);assert.equal(g.save.diamonds,25);assert.equal(g.state.foodsEarned,25);
-   const reloaded=gameBoot(JSON.parse(g.storage.get('sprinkleFeastSave')));assert.equal(reloaded.save.bento.locked,2);
+   const reloaded=gameBoot(JSON.parse(g.storage.get('eatAFoodLastSave')));assert.equal(reloaded.save.bento.locked,2);
    g.endRun(died);assert.equal(g.save.bento.locked,2);
  }
 });

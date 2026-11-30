@@ -4,63 +4,13 @@
     const match = src.match(/[?&]v=(\d+)/);
     return match ? Number(match[1]) : 0;
   })();
-  const GUEST_SAVE_KEY = "sprinkleFeastSave";
-
-  function showSaveConflict(message, waiting = false) {
-    const dialog = document.getElementById("save-conflict-dialog");
-    if (!dialog?.showModal || dialog.open) return;
-    document.getElementById("save-conflict-title").textContent = waiting ? "Waiting for your save" : "Reload to continue";
-    document.getElementById("save-conflict-message").textContent = message;
-    const reload = document.getElementById("save-conflict-reload");
-    reload.hidden = waiting;
-    reload.onclick = () => window.location.reload();
-    dialog.oncancel = event => event.preventDefault();
-    dialog.showModal();
-    return dialog;
-  }
+  const LEGACY_SAVE_KEY = "sprinkleFeastSave";
 
   function openGame() {
-    const locks = window.navigator?.locks;
-    if (!locks) return startGame();
-    return new Promise(ready => {
-      const queued = new AbortController();
-      let active = true;
-      let release;
-      const held = new Promise(resolve => { release = resolve; });
-      let notice;
-      const noticeTimer = setTimeout(() => {
-        notice = showSaveConflict("If this save is open in another tab, close that tab. The game will start here automatically.", true);
-      }, 600);
-
-      function stopWaiting() {
-        clearTimeout(noticeTimer);
-        notice?.close();
-      }
-
-      window.addEventListener("pagehide", () => {
-        active = false;
-        stopWaiting();
-        queued.abort();
-        release();
-      }, {once: true});
-      window.addEventListener("pageshow", event => {
-        if (event.persisted) window.location.reload();
-      });
-
-      locks.request(`eat-a-food-save:${GUEST_SAVE_KEY}`, {signal: queued.signal}, () => {
-        stopWaiting();
-        if (active) startGame(() => active);
-        ready();
-        return held;
-      }).catch(() => {
-        stopWaiting();
-        if (active) startGame(() => active);
-        ready();
-      });
-    });
+    return startGame();
   }
 
-  function startGame(isSaveActive = () => true) {
+  function startGame() {
   try {
   const canvas = document.getElementById("arena");
   const touchStickEl = document.getElementById("touch-stick");
@@ -190,9 +140,9 @@
   // Size stores the full sprinkle value. The model still grows at the old pace
   // and stops at the old max radius of 120.
   const SPRINKLE_GROWTH_SCALE = 55;
-  const STORAGE_KEY = GUEST_SAVE_KEY;
-  let storedSaveData = null;
-  let saveOutdated = false;
+  const STORAGE_KEY = "eatAFoodLastSave";
+  let storedSaveData;
+  let saveReloading = false;
   const SAVE_VERSION = 2;
   const SAVE_BACKUP_FORMAT = "eat-a-food-save";
   const MAX_SAVE_BACKUP_SIZE = 6 * 1024 * 1024;
@@ -640,8 +590,12 @@
 
   function loadSave() {
     try {
-      storedSaveData = localStorage.getItem(STORAGE_KEY);
-      if (!storedSaveData) return defaultSave();
+      readSaveData();
+      if (!storedSaveData) {
+        const fresh = defaultSave();
+        writeSave(fresh);
+        return fresh;
+      }
       const {data, migrated} = normalizeSave(JSON.parse(storedSaveData));
       if (migrated) {
         try { writeSave(data); }
@@ -768,20 +722,29 @@
     return effect.stacks > 0 ? 1 : 0;
   }
 
-  function markSaveOutdated() {
-    saveOutdated = true;
-    showSaveConflict("Your saved progress changed while this tab was open. Reload to continue with the latest save.");
+  function readSaveData() {
+    if (storedSaveData !== undefined) return storedSaveData;
+    // A tab resumes its own snapshot; a newly opened tab copies the device's last save.
+    let raw = null;
+    try { raw = sessionStorage.getItem(STORAGE_KEY); } catch { /* Storage may be unavailable. */ }
+    if (raw === null) {
+      try { raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY); }
+      catch { /* A first visit can still start without browser storage. */ }
+    }
+    storedSaveData = raw;
+    if (raw !== null) {
+      try { sessionStorage.setItem(STORAGE_KEY, raw); } catch { /* Keep this tab's in-memory copy. */ }
+    }
+    return raw;
   }
 
   function writeSave(data) {
-    if (saveOutdated || !isSaveActive()) return false;
-    // Also detect writes from older game versions or browsers without Web Locks.
-    if (localStorage.getItem(STORAGE_KEY) !== storedSaveData) {
-      markSaveOutdated();
-      return false;
-    }
+    if (saveReloading) return false;
     const raw = JSON.stringify(data);
-    localStorage.setItem(STORAGE_KEY, raw);
+    let saved = false;
+    try { sessionStorage.setItem(STORAGE_KEY, raw); saved = true; } catch { /* Try the device backup too. */ }
+    try { localStorage.setItem(STORAGE_KEY, raw); saved = true; } catch { /* The tab snapshot may still be saved. */ }
+    if (!saved) throw new Error("Browser storage is unavailable");
     storedSaveData = raw;
     return true;
   }
@@ -807,19 +770,12 @@
         typeof event.id !== "string" || !/^[a-zA-Z0-9-]{1,100}$/.test(event.id) ||
         !Number.isFinite(event.startsAt) || !Number.isFinite(event.endsAt) ||
         event.endsAt - event.startsAt !== 60000 || now < event.startsAt || now >= event.endsAt) return false;
-    const claimKey = `eatAFoodGiveaway:${event.id}`;
-    if (localStorage.getItem(claimKey)) return false;
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-    if (stored.giveawayClaims?.[event.id]) {
-      localStorage.setItem(claimKey, "claimed");
-      return false;
-    }
+    if (save.giveawayClaims?.[event.id]) return false;
     const food = "Rainbow Pepper";
-    save.inventory[food] = Math.max(save.inventory[food] || 0, Number(stored.inventory?.[food]) || 0) + 1;
-    save.giveawayClaims = {...stored.giveawayClaims, ...save.giveawayClaims, [event.id]: true};
+    save.inventory[food] = (save.inventory[food] || 0) + 1;
+    save.giveawayClaims[event.id] = true;
     rememberFood(food);
     if (!persistSave()) return false;
-    localStorage.setItem(claimKey, "claimed");
     window.GameSfx?.play("collect");
     renderEquippedUi();
     if (!inventoryModal.classList.contains("hidden")) renderInventory();
@@ -4017,9 +3973,9 @@
     if (state.running || relicPurchaseBusy || window.GameRelicOpening?.isOpen() || (free && quantity !== 1)) return null;
     relicPurchaseBusy = true;
     try {
-      // Check the saved gift ledger as well, so an older open tab cannot reclaim it.
+      // Check this tab’s saved gift ledger before granting its tutorial reward.
       if (free) {
-        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        const stored = JSON.parse(readSaveData() || "{}");
         if (stored.relics?.tutorialGiftClaimed) { save.relics.tutorialGiftClaimed = true; finishRelicAction("Tutorial pack already claimed."); return null; }
       }
       const api = window.GameRelics;
@@ -6111,27 +6067,19 @@
       saveStatusEl.textContent = "Enter a valid Eat a Food save code.";
       return;
     }
-    if (!window.confirm("Replace your current progress with this backup?")) return;
+    if (!window.confirm("Replace the progress in this tab with this backup? Other tabs and devices keep their progress.")) return;
     try {
       if (!writeSave(restored)) return;
     } catch {
       saveStatusEl.textContent = "Couldn't save this backup. Your current save is still in place.";
       return;
     }
-    saveOutdated = true;
+    saveReloading = true;
     window.location.reload();
   });
 
-  window.addEventListener("storage", event => {
-    if (event.storageArea === localStorage && (event.key === STORAGE_KEY || event.key === null) &&
-        localStorage.getItem(STORAGE_KEY) !== storedSaveData) {
-      moveKeys.clear();
-      resetTouchControls();
-      markSaveOutdated();
-    }
-  });
   window.addEventListener("keydown", (e) => {
-    if (saveOutdated || settingsDialog.open) return;
+    if (saveReloading || settingsDialog.open) return;
     if (e.key === "Escape") {
         closeRelics();
       closeShop();

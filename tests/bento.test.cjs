@@ -14,7 +14,7 @@ function boot(saved) {
     tutorial: {step: 'start'}, firstRunRewardClaimed: true,
     grantedGoldenCosmicFeast: true, grantedRamen: true, clearedToCracker: true, keptSingleCracker: true};
   const storage = new Map();
-  if (saved) storage.set('sprinkleFeastSave', JSON.stringify(saved));
+  if (saved) storage.set('eatAFoodLastSave', JSON.stringify(saved));
   const elements = new Map();
   const element = () => ({
     textContent: '', innerHTML: '', children: [], style: {},
@@ -121,7 +121,7 @@ test('shop buys have 1/25 Gold and 1/500 Rainbow chances and preserve the awarde
     assert.equal(g.save.diamonds, 0);
     assert.equal(g.save.bento.locked, 5);
     assert.equal(g.save.bento.lockedTypes[4], expected);
-    const reloaded = boot(JSON.parse(g.storage.get('sprinkleFeastSave')));
+    const reloaded = boot(JSON.parse(g.storage.get('eatAFoodLastSave')));
     assert.equal(reloaded.save.bento.lockedTypes[4], expected);
     if (expected === 'gold') assert.match(g.elements.get('bento-results').innerHTML, /turned gold!/);
     if (expected === 'rainbow') assert.match(g.elements.get('bento-results').innerHTML, /turned rainbow!/);
@@ -208,7 +208,7 @@ test('run rewards grant one Gold from 500 and the correct Rainbow count within n
       assert.equal(g.save.bento.lockedTypes.filter(t => t === 'rainbow').length, rainbows, `foods=${foods}`);
       assert.equal(calls, denominator === 1 ? 1 : 2);
       assert.equal(g.bentoInventoryCount(), 5);
-      const reloaded = boot(JSON.parse(g.storage.get('sprinkleFeastSave')));
+      const reloaded = boot(JSON.parse(g.storage.get('eatAFoodLastSave')));
       assert.deepEqual(Array.from(reloaded.save.bento.lockedTypes), Array.from(g.save.bento.lockedTypes));
       if (rainbows) assert.match(g.elements.get('overlay-msg').textContent, /Rainbow Bento Box/);
     }
@@ -226,7 +226,7 @@ test('mixed box types survive timed unlocking, skipping, opening and reloads', (
   assert.deepEqual(Array.from(g.save.bento.readyTypes), ['normal', 'gold']);
   assert.deepEqual(Array.from(g.save.bento.lockedTypes), ['normal', 'gold']);
   g.skipBento();
-  const reloaded = boot(JSON.parse(g.storage.get('sprinkleFeastSave')));
+  const reloaded = boot(JSON.parse(g.storage.get('eatAFoodLastSave')));
   assert.deepEqual(Array.from(reloaded.save.bento.readyTypes), ['normal', 'gold', 'normal']);
   assert.deepEqual(Array.from(reloaded.save.bento.lockedTypes), ['gold']);
   reloaded.openBento();
@@ -297,7 +297,7 @@ test('Rainbow and Gold rewards upgrade normal slots across ready and locked grou
     assert.equal(types.filter(t => t === 'rainbow').length, 2);
     assert.equal(types.filter(t => t === 'gold').length, 1);
     assert.equal(types.filter(t => t === 'normal').length, 2);
-    const reloaded = boot(JSON.parse(g.storage.get('sprinkleFeastSave')));
+    const reloaded = boot(JSON.parse(g.storage.get('eatAFoodLastSave')));
     assert.deepEqual(Array.from([...reloaded.save.bento.readyTypes, ...reloaded.save.bento.lockedTypes]), types);
   }
 });
@@ -326,7 +326,7 @@ test('Rainbow survives timed unlocking, skipping, saving and opening as Rainbow 
   const g = boot(fixture);
   g.advanceBento(start + g.BENTO_UNLOCK_MS);
   g.skipBento();
-  const reloaded = boot(JSON.parse(g.storage.get('sprinkleFeastSave')));
+  const reloaded = boot(JSON.parse(g.storage.get('eatAFoodLastSave')));
   assert.deepEqual(Array.from(reloaded.save.bento.readyTypes), ['rainbow', 'rainbow', 'gold']);
   reloaded.math.random = () => 0.1;
   reloaded.openBento();
@@ -403,7 +403,7 @@ test('finishing a run prioritizes existing gold boxes within ready and locked gr
   assert.equal(g.save.bento.ready, 2);
   assert.equal(g.save.bento.locked, 3);
   assert.equal(g.save.bento.unlockStartedAt, started);
-  const reloaded = boot(JSON.parse(g.storage.get('sprinkleFeastSave')));
+  const reloaded = boot(JSON.parse(g.storage.get('eatAFoodLastSave')));
   assert.deepEqual(Array.from(reloaded.save.bento.lockedTypes), ['gold', 'normal', 'normal']);
   reloaded.advanceBento(started + reloaded.BENTO_UNLOCK_MS);
   assert.deepEqual(Array.from(reloaded.save.bento.readyTypes), ['gold', 'normal', 'gold']);
@@ -463,7 +463,7 @@ test('one reward-count roll plus at most one gold-quota roll regardless of luck,
             if (expected) assert.ok(g.elements.get('overlay-msg').textContent.includes(`You earned ${rolled - goldCount} normal bento box`));
             g.endRun(wipedOut);
             assert.equal(calls, earned >= 25 ? 2 : 1, 'ending twice must not roll twice');
-            const saved = JSON.parse(g.storage.get('sprinkleFeastSave'));
+            const saved = JSON.parse(g.storage.get('eatAFoodLastSave'));
             assert.equal(saved.bento.locked, expected);
           }
         }
@@ -486,7 +486,7 @@ test('unfinished food progress survives a run and a reload', () => {
   assert.equal(first.elements.get('food-fill').style.width, '35%');
   assert.equal(first.elements.get('peanut-meter-hint').classList.contains('active'), false);
 
-  const second = boot(JSON.parse(first.storage.get('sprinkleFeastSave')));
+  const second = boot(JSON.parse(first.storage.get('eatAFoodLastSave')));
   second.updateHud();
   assert.equal(second.elements.get('next-food').textContent, '350 / 1000');
   assert.equal(second.elements.get('food-fill').style.width, '35%');
@@ -535,7 +535,7 @@ test('full and partially full inventories reject extra run boxes and show Invent
     assert.equal(message.includes('inventory is full.'), accepted < 5);
     if (accepted < 5) assert.ok(message.endsWith('You earned 5 normal bento boxes, inventory is full.'));
     else assert.ok(message.includes('You earned 5 normal bento boxes!'));
-    const reloaded = boot(JSON.parse(g.storage.get('sprinkleFeastSave')));
+    const reloaded = boot(JSON.parse(g.storage.get('eatAFoodLastSave')));
     assert.equal(reloaded.bentoInventoryCount(), locked + ready + accepted);
   }
 });
@@ -577,7 +577,7 @@ test('older saves above capacity are capped to five, preserving ready boxes firs
     assert.equal(g.save.bento.ready, expectedReady);
     assert.equal(g.save.bento.opened, 123);
     assert.equal(g.save.bento.locked === 0, g.save.bento.unlockStartedAt === 0);
-    const reloaded = boot(JSON.parse(g.storage.get('sprinkleFeastSave')));
+    const reloaded = boot(JSON.parse(g.storage.get('eatAFoodLastSave')));
     assert.equal(reloaded.bentoInventoryCount(), 5);
   }
 });
@@ -725,7 +725,7 @@ test('every Bento type gives five permanent luck percentage points per box, incl
     g.openBento();
     near(g.bentoLuckBonus(), .35 + types.length * .05);
     near(g.permanentLuckBonus(0) - before, types.length * .05);
-    const reloaded = boot(JSON.parse(g.storage.get('sprinkleFeastSave')));
+    const reloaded = boot(JSON.parse(g.storage.get('eatAFoodLastSave')));
     assert.equal(reloaded.save.bento.opened, 7 + types.length);
     near(reloaded.bentoLuckBonus(), (7 + types.length) * .05);
     const after = g.bentoLuckBonus();
@@ -745,7 +745,7 @@ test('old saves retain their progress when retired update flags are missing or f
     clearedToCracker: false, grantedGoldenCosmicFeast: false,
   };
   const game = boot(original);
-  const migrated = JSON.parse(game.storage.get('sprinkleFeastSave'));
+  const migrated = JSON.parse(game.storage.get('eatAFoodLastSave'));
   assert.deepEqual(migrated.inventory, original.inventory);
   assert.equal(migrated.equipped, original.equipped);
   assert.equal(migrated.diamonds, original.diamonds);
@@ -758,28 +758,20 @@ test('old saves retain their progress when retired update flags are missing or f
   }
 });
 
-test('an already-open tab cannot replace a newer save when ending a run', () => {
-  const key = 'sprinkleFeastSave';
-  const newer = boot();
-  const older = boot(JSON.parse(newer.storage.get(key)));
-  newer.save.diamonds = 75;
-  newer.save.inventory.Cheese = 2;
-  assert.equal(newer.persistSave(), true);
-  const committed = newer.storage.get(key);
-  older.storage.set(key, committed);
-
-  older.state.running = true;
-  older.state.player = {tier: older.tierByName.Peanut};
-  older.addPoints(1350);
-  older.endRun();
-  assert.equal(older.persistSave(), false);
-  assert.equal(older.storage.get(key), committed);
-
-  const reopened = boot(JSON.parse(older.storage.get(key)));
-  assert.equal(reopened.save.diamonds, 75);
-  assert.equal(reopened.save.inventory.Cheese, 2);
-  reopened.save.diamonds += 1;
-  assert.equal(reopened.persistSave(), true);
+test('another tab changing the device backup does not block this tab or change its active progress', () => {
+  const key = 'eatAFoodLastSave';
+  const first = boot();
+  first.save.diamonds = 75;
+  first.persistSave();
+  const second = boot(JSON.parse(first.storage.get(key)));
+  second.save.diamonds = 12;
+  second.persistSave();
+  first.storage.set(key, second.storage.get(key));
+  assert.equal(first.loadSave().diamonds, 75);
+  first.save.diamonds += 1;
+  assert.equal(first.persistSave(), true);
+  assert.equal(first.save.diamonds, 76);
+  assert.equal(second.save.diamonds, 12);
 });
 
 test('copyable save backups round-trip complete progress through the save loader', () => {
