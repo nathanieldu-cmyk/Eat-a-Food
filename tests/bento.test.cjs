@@ -596,7 +596,7 @@ test('Epic, Legendary and Mythic bonuses come only from Rare, respect caps, and 
       const g = boot();
       for (const name of Object.keys(g.tierByName).slice(0, types)) g.save.inventory[name] = 1;
       g.save.bento.opened = opened;
-      const luck = g.permanentLuckBonus();
+      const luck = Math.floor(g.permanentLuckBonus());
       const epicBonus = Math.min(10.5, luck);
       const legendaryBonus = Math.min(9, luck * 0.25);
       const mythicBonus = Math.min(69 - epicBonus - legendaryBonus, luck * 0.1);
@@ -618,7 +618,7 @@ test('Epic, Legendary and Mythic bonuses come only from Rare, respect caps, and 
   }
 });
 
-test('approved base rates sum to 100 and capped chances never decrease as luck grows', () => {
+test('Bento odds increase only at full 100% luck milestones and preserve every cap', () => {
   const g = boot();
   assert.deepEqual({ ...g.BENTO_BASE_CHANCES }, { rare: 69, epic: 29.5, legendary: 1, mythic: 0.5 });
   near(Object.values(g.BENTO_BASE_CHANCES).reduce((sum, chance) => sum + chance, 0), 100);
@@ -627,14 +627,21 @@ test('approved base rates sum to 100 and capped chances never decrease as luck g
   let previous = null;
   for (const [opened, rare, epic, legendary, mythic] of [
     [0, 67.65, 30.5, 1.25, 0.6],
+    [10, 67.65, 30.5, 1.25, 0.6],
+    [19, 67.65, 30.5, 1.25, 0.6],
     [20, 66.3, 31.5, 1.5, 0.7],
-    [189, 54.8925, 39.95, 3.6125, 1.545],
-    [190, 54.825, 40, 3.625, 1.55],
-    [191, 54.8075, 40, 3.6375, 1.555],
-    [699, 45.9175, 40, 9.9875, 4.095],
+    [21, 66.3, 31.5, 1.5, 0.7],
+    [39, 66.3, 31.5, 1.5, 0.7],
+    [40, 64.95, 32.5, 1.75, 0.8],
+    [189, 55.5, 39.5, 3.5, 1.5],
+    [190, 55.5, 39.5, 3.5, 1.5],
+    [191, 55.5, 39.5, 3.5, 1.5],
+    [199, 55.5, 39.5, 3.5, 1.5],
+    [200, 54.65, 40, 3.75, 1.6],
+    [699, 46.25, 40, 9.75, 4],
     [700, 45.9, 40, 10, 4.1],
-    [701, 45.895, 40, 10, 4.105],
-    [9879, 0.005, 40, 10, 49.995],
+    [701, 45.9, 40, 10, 4.1],
+    [9879, 0.1, 40, 10, 49.9],
     [9880, 0, 40, 10, 50],
     [9881, 0, 40, 10, 50],
     [1000000, 0, 40, 10, 50],

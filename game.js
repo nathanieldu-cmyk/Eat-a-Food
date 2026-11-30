@@ -412,7 +412,7 @@
   // Percent chance of each rarity for one bento food, before permanent luck. Must add up to 100.
   // Commons and uncommons are left out, so bento boxes never give them.
   const BENTO_BASE_CHANCES = { rare: 69, epic: 29.5, legendary: 1, mythic: 0.5 };
-  // Percent added for every +100% permanent luck, taken only from Rare.
+  // Percent added for each full +100% permanent luck, taken only from Rare.
   const BENTO_CHANCE_PER_100_LUCK = { epic: 1, legendary: 0.25, mythic: 0.1 };
   const BENTO_CHANCE_CAPS = { epic: 40, legendary: 10 };
 
@@ -992,7 +992,7 @@
   // Percent chance of each rarity for one bento food, using permanent luck (potions don't count).
   function bentoRarityChances() {
     const chances = { ...BENTO_BASE_CHANCES };
-    const hundreds = Math.max(0, permanentLuckBonus());
+    const hundreds = Math.max(0, Math.floor(permanentLuckBonus()));
     // Apply each cap before taking its bonus from the remaining Rare chance.
     for (const [id, per] of Object.entries(BENTO_CHANCE_PER_100_LUCK)) {
       const room = Math.max(0, (BENTO_CHANCE_CAPS[id] ?? Infinity) - chances[id]);
