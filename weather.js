@@ -3,13 +3,13 @@
   const DURATION = 3 * 60 * 1000;
   const events = [
     {type: "double-foods", chance: 25},
-    {type: "triple-diamonds", chance: 20},
-    {type: "bento-frenzy", chance: 20},
-    {type: "gold", chance: 20},
+    {type: "triple-diamonds", chance: 25},
+    {type: "bento-frenzy", chance: 25},
+    {type: "gold", chance: 15},
     {type: "rainbow", chance: 10},
-    {type: "shadow", chance: 5},
   ];
-  const types = events.map(event => event.type);
+  // Explicit global events can still select Shadow; regular rolls cannot.
+  const types = [...events.map(event => event.type), "shadow"];
   const status = document.getElementById("weather-status");
   const name = document.getElementById("weather-name");
   const detail = document.getElementById("weather-detail");
@@ -100,7 +100,7 @@
       gold: "Up to 10% Gold · rarer foods have lower odds", rainbow: "Up to 7.5% Rainbow · rarer foods have lower odds",
       shadow: "Up to 5% Shadow · rarer foods have lower odds",
       "bento-frenzy": "2× run boxes · 2× Gold & Rainbow odds",
-      "triple-diamonds": "3× diamonds from run foods", "double-foods": "Foods duplicated at collection",
+      "triple-diamonds": "3× diamonds from run foods", "double-foods": "2× independent food rolls at collection",
       clear: `Next at ${new Date(weather.nextRoll).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}`,
     }[type];
     if (timer) timer.textContent = type === "clear"

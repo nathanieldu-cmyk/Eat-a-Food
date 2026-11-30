@@ -26,11 +26,11 @@ test('existing players keep their foods and normal reward odds',()=>{
  const old=JSON.parse(JSON.stringify(fresh().save));delete old.firstRunRewardClaimed;old.inventory={Peanut:4,Cheese:2};old.equipped='Cheese';
  const g=ctx.gameBoot(old);assert.equal(g.save.firstRunRewardClaimed,true);assert.equal(g.save.inventory.Peanut,4);assert.equal(g.save.equipped,'Cheese');usePeanutRoll(g);g.state.foodsEarned=1;assert.equal(g.bankPendingFoods()[0],'Peanut');
 });
-test('double foods duplicates the non-Peanut first reward, and weather keeps the guarantee',()=>{
+test('Double Foods gives an independent bonus roll after the guaranteed non-Peanut first reward',()=>{
  for(const weather of ['double-foods','gold','rainbow','shadow']){
   const g=fresh();usePeanutRoll(g);g.state.foodsEarned=1;g.state.foodWeather=[weather];const foods=g.bankPendingFoods();
-  assert.ok(foods.every(name=>!name.includes('Peanut')));assert.equal(foods.length,weather==='double-foods'?2:1);
-  if(foods.length===2)assert.equal(foods[0],foods[1]);
+  assert.ok(!foods[0].includes('Peanut'));assert.equal(foods.length,weather==='double-foods'?2:1);
+  if(foods.length===2)assert.equal(foods[1],'Peanut','the bonus roll uses normal food odds independently');
  }
 });
 

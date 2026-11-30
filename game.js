@@ -1385,11 +1385,13 @@
   function bankPendingFoods({persist = true} = {}) {
     const gained = [];
     for (let i = 0; i < state.foodsEarned; i++) {
-      const food = applyFoodWeather(pullFood(save.firstRunRewardClaimed ? null : "Peanut", state.runRelicKey), state.foodWeather[i]);
-      save.firstRunRewardClaimed = true;
-      const copies = state.foodWeather[i] === "double-foods" ? 2 : 1;
-      for (let copy = 0; copy < copies; copy++) gained.push(food.name);
-      save.inventory[food.name] = (save.inventory[food.name] || 0) + copies;
+      const rolls = state.foodWeather[i] === "double-foods" ? 2 : 1;
+      for (let roll = 0; roll < rolls; roll++) {
+        const food = applyFoodWeather(pullFood(save.firstRunRewardClaimed ? null : "Peanut", state.runRelicKey), state.foodWeather[i]);
+        save.firstRunRewardClaimed = true;
+        gained.push(food.name);
+        save.inventory[food.name] = (save.inventory[food.name] || 0) + 1;
+      }
     }
     if (!save.inventory[save.equipped]) {
       save.equipped = Object.keys(save.inventory)[0] || "Peanut";

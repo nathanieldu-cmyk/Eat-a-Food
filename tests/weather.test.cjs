@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, '..');
 const interval = 900000, duration = 180000;
 const noon = Date.parse('2026-11-14T12:00:00-06:00');
 const types = ['double-foods','triple-diamonds','bento-frenzy','gold','rainbow','shadow'];
+const naturalTypes = types.filter(type => type !== 'shadow');
 function boot(start = noon + 10 * 60000, feed, saved) {
  let now=start, rolls=0;
  const elements=new Map(),events={},windowEvents={},timers=[],requests=[];
@@ -22,12 +23,12 @@ function boot(start = noon + 10 * 60000, feed, saved) {
  });
  return {api:window.GameWeather,elements,events,windowEvents,requests,rolls:()=>rolls,setTime:n=>{now=n;},tick:()=>timers.find(t=>t.ms===1000).fn(),sync:()=>timers.find(t=>t.ms===15000).fn()};
 }
-test('every quarter hour starts one of six events for exactly three minutes',()=>{
+test('every quarter hour starts one of five natural events for exactly three minutes',()=>{
  const g=boot();
  for(let n=0;n<96;n++){
    const start=noon+n*interval;
    g.setTime(start-1);assert.equal(g.api.current(),'clear');
-   g.setTime(start);g.tick();const type=g.api.current();assert.ok(types.includes(type));
+   g.setTime(start);g.tick();const type=g.api.current();assert.ok(naturalTypes.includes(type));
    assert.equal(g.elements.get('weather-effects').dataset.weather,type);
    assert.equal(g.elements.get('weather-countdown').textContent,'Event ends in 3:00');
    g.setTime(start+duration-1);assert.equal(g.api.current(),type);
@@ -37,12 +38,13 @@ test('every quarter hour starts one of six events for exactly three minutes',()=
  }
  assert.equal(g.rolls(),0,'weather and visuals never consume gameplay randomness');
 });
-test('six weighted events use exact probability boundaries and sum to 100%',()=>{
+test('five natural events use the exact new probability boundaries and Shadow has zero natural chance',()=>{
  const g=boot(),counts=Object.fromEntries(types.map(t=>[t,0]));
- for(const [roll,type] of [[0,'double-foods'],[.249999,'double-foods'],[.25,'triple-diamonds'],[.449999,'triple-diamonds'],[.45,'bento-frenzy'],[.649999,'bento-frenzy'],[.65,'gold'],[.849999,'gold'],[.85,'rainbow'],[.949999,'rainbow'],[.95,'shadow'],[.999999,'shadow']])assert.equal(g.api.typeForRoll(roll),type);
+ for(const [roll,type] of [[0,'double-foods'],[.249999,'double-foods'],[.25,'triple-diamonds'],[.499999,'triple-diamonds'],[.5,'bento-frenzy'],[.749999,'bento-frenzy'],[.75,'gold'],[.899999,'gold'],[.9,'rainbow'],[.999999,'rainbow']])assert.equal(g.api.typeForRoll(roll),type);
  for(let n=0;n<10000;n++)counts[g.api.typeForRoll((n+.5)/10000)]++;
- assert.deepEqual(counts,{'double-foods':2500,'triple-diamonds':2000,'bento-frenzy':2000,gold:2000,rainbow:1000,shadow:500});
+ assert.deepEqual(counts,{'double-foods':2500,'triple-diamonds':2500,'bento-frenzy':2500,gold:1500,rainbow:1000,shadow:0});
  const scheduled=Object.fromEntries(types.map(t=>[t,0]));for(let n=0;n<16384;n++){g.setTime(noon+n*interval);scheduled[g.api.current()]++;}
+ assert.equal(scheduled.shadow,0);
  for(const type of types)assert.ok(Math.abs(scheduled[type]-counts[type]*16384/10000)<200,JSON.stringify(scheduled));
 });
 test('late arrivals, reloads, old saves and background restoration share the clock and event type',()=>{
@@ -59,12 +61,12 @@ test('late arrivals, reloads, old saves and background restoration share the clo
 });
 test('Triple Diamonds and Double Foods have distinct names, explanations and effects',()=>{
  const g=boot();const seen=new Set();
- for(let n=0;n<100&&seen.size<6;n++){
+ for(let n=0;n<100&&seen.size<5;n++){
    g.setTime(noon+n*interval);g.tick();const type=g.api.current();seen.add(type);
    if(type==='triple-diamonds'){assert.match(g.elements.get('weather-name').textContent,/Triple Diamonds/);assert.match(g.elements.get('weather-detail').textContent,/3× diamonds/);}
-   if(type==='double-foods'){assert.match(g.elements.get('weather-name').textContent,/Double Foods/);assert.match(g.elements.get('weather-detail').textContent,/Foods duplicated at collection/);}
+   if(type==='double-foods'){assert.match(g.elements.get('weather-name').textContent,/Double Foods/);assert.match(g.elements.get('weather-detail').textContent,/2× independent food rolls at collection/);}
  }
- assert.equal(seen.size,6);assert.equal(g.elements.get('weather-effects').children.length,64);
+ assert.equal(seen.size,5);assert.equal(g.elements.get('weather-effects').children.length,64);
 });
 let harness=fs.readFileSync(path.join(__dirname,'bento.test.cjs'),'utf8').split('const thresholds =')[0];
 harness=harness.replace('window: {}, Math: math, console,','window: {GameWeather:{current:()=>weather, event:()=>({type:weather,startsAt:eventStart,endsAt:eventStart+180000})}}, Date: class extends Date {static now(){return now;}}, Math: math, console,')
@@ -127,7 +129,7 @@ test('weather leaves Bento contents and non-weather run foods unchanged', () => 
 });
 
 
-test('Double Foods keeps base counts and duplicates at collection while Triple Diamonds banks independently for every role and ending',()=>{
+test('Double Foods keeps base counts and grants extra rolls at collection while Triple Diamonds banks independently for every role and ending',()=>{
  for(const role of [null,'host','guest'])for(const death of [false,true]){
    const g=gameBoot();g.state.running=true;g.state.player={tier:g.tierByName.Peanut};g.net.role=role;
    const before=g.save.inventory.Peanut;
@@ -142,7 +144,7 @@ test('Double Foods keeps base counts and duplicates at collection while Triple D
    g.endRun(death);assert.equal(g.save.diamonds,10);
  }
 });
-test('Double Foods preserves point progress and live counts, then duplicates only eligible food slots at collection',()=>{
+test('Double Foods preserves point progress and live counts, then rolls extra foods only for eligible food slots at collection',()=>{
  const g=gameBoot();g.state.running=true;g.state.player={tier:g.tierByName.Peanut};
  g.setWeather('double-foods');g.addPoints(1500);assert.equal(g.state.foodsEarned,1);
  assert.equal(g.elements.get('food-fill').style.width,'50%');
@@ -191,19 +193,19 @@ test('future and expired shared overrides do not block scheduled events or resta
  const next=boot(noon+interval,feed);await flush();assert.equal(next.api.current(),boot(noon+interval).api.current());
 });
 
-test('Double Foods duplicates the exact rolled food and version without additional rolls or diamonds',()=>{
- const g=gameBoot(),names=['Cheese','Golden Cheese','Rainbow Cheese','Shadow Cheese'];let pulls=0;
+test('Double Foods rolls twice as many independent foods instead of duplicating each result',()=>{
+ const g=gameBoot(),names=['Cheese','Golden Cheese','Rainbow Cheese','Shadow Cheese','Milk','Golden Milk','Rainbow Milk','Shadow Milk'];let pulls=0;
  const before=Object.fromEntries(names.map(name=>[name,g.save.inventory[name]||0]));
  g.state.running=true;g.state.player={tier:g.tierByName.Peanut};g.setWeather('double-foods');
- for(const name of names){assert.ok(g.tierByName[name]);g.awardRunFood();}
+ for(let n=0;n<4;n++)g.awardRunFood();
  assert.equal(g.state.foodsEarned,4);assert.equal(g.elements.get('food-count').textContent,'4');
- g.setPull(()=>g.tierByName[names[pulls++]]);g.setWeather('clear');g.endRun();
- assert.equal(pulls,4);assert.equal(g.save.diamonds,4);assert.equal(g.save.bestRun,4);
- for(const name of names){assert.equal(g.save.inventory[name],before[name]+2);assert.equal(g.save.discovered[name],true);}
+ g.setPull(()=>{const food=g.tierByName[names[pulls++]];assert.ok(food);return food;});g.setWeather('clear');g.endRun();
+ assert.equal(pulls,8);assert.equal(g.save.diamonds,4);assert.equal(g.save.bestRun,4);
+ for(const name of names){assert.equal(g.save.inventory[name],before[name]+1);assert.equal(g.save.discovered[name],true);}
  assert.match(g.elements.get('overlay-msg').textContent,/Banked 8 foods and 4 diamonds/);
- g.endRun();assert.equal(pulls,4);assert.equal(g.save.diamonds,4);
+ g.endRun();assert.equal(pulls,8);assert.equal(g.save.diamonds,4);
 });
-test('duplicated foods do not advance run milestones or inflate diamond payouts',()=>{
+test('bonus food rolls do not advance run milestones or inflate diamond payouts',()=>{
  const g=gameBoot();g.state.running=true;g.state.player={tier:g.tierByName.Peanut};g.setWeather('double-foods');
  for(let i=0;i<24;i++)g.awardRunFood();
  g.math.random=()=>.9;const before=g.save.inventory.Peanut;g.endRun();
