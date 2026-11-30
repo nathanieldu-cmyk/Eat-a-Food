@@ -6,41 +6,56 @@
   })();
   const GUEST_SAVE_KEY = "sprinkleFeastSave";
 
-  function showSaveConflict(message) {
+  function showSaveConflict(message, waiting = false) {
     const dialog = document.getElementById("save-conflict-dialog");
     if (!dialog?.showModal || dialog.open) return;
+    document.getElementById("save-conflict-title").textContent = waiting ? "Waiting for your save" : "Reload to continue";
     document.getElementById("save-conflict-message").textContent = message;
-    document.getElementById("save-conflict-reload").onclick = () => window.location.reload();
-    dialog.addEventListener("cancel", event => event.preventDefault());
+    const reload = document.getElementById("save-conflict-reload");
+    reload.hidden = waiting;
+    reload.onclick = () => window.location.reload();
+    dialog.oncancel = event => event.preventDefault();
     dialog.showModal();
+    return dialog;
   }
 
   function openGame() {
     const locks = window.navigator?.locks;
     if (!locks) return startGame();
-    return new Promise(resolve => {
-      locks.request(`eat-a-food-save:${GUEST_SAVE_KEY}`, {ifAvailable: true}, lock => {
-        if (!lock) {
-          showSaveConflict("Close the other tab using this save, then reload here to continue.");
-          resolve();
-          return;
-        }
-        let active = true;
-        const held = new Promise(release => {
-          window.addEventListener("pagehide", () => {
-            active = false;
-            release();
-          }, {once: true});
-        });
-        window.addEventListener("pageshow", event => {
-          if (event.persisted) window.location.reload();
-        });
-        startGame(() => active);
-        resolve();
+    return new Promise(ready => {
+      const queued = new AbortController();
+      let active = true;
+      let release;
+      const held = new Promise(resolve => { release = resolve; });
+      let notice;
+      const noticeTimer = setTimeout(() => {
+        notice = showSaveConflict("If this save is open in another tab, close that tab. The game will start here automatically.", true);
+      }, 600);
+
+      function stopWaiting() {
+        clearTimeout(noticeTimer);
+        notice?.close();
+      }
+
+      window.addEventListener("pagehide", () => {
+        active = false;
+        stopWaiting();
+        queued.abort();
+        release();
+      }, {once: true});
+      window.addEventListener("pageshow", event => {
+        if (event.persisted) window.location.reload();
+      });
+
+      locks.request(`eat-a-food-save:${GUEST_SAVE_KEY}`, {signal: queued.signal}, () => {
+        stopWaiting();
+        if (active) startGame(() => active);
+        ready();
         return held;
       }).catch(() => {
-        startGame();
-        resolve();
+        stopWaiting();
+        if (active) startGame(() => active);
+        ready();
       });
     });
   }
