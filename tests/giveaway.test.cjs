@@ -11,7 +11,7 @@ test('one exact Rainbow Pepper per event save across repeated polls, reloads and
  assert.equal(g.claimRainbowPepper(e),true);assert.equal(g.save.inventory['Rainbow Pepper'],1);
  assert.equal(g.save.discovered['Rainbow Pepper'],true);assert.equal(g.save.diamonds,0);
  assert.equal(g.claimRainbowPepper(e),false);assert.equal(g.save.inventory['Rainbow Pepper'],1);
- const h=ctx.gameBoot(JSON.parse(g.storage.get('eatAFoodLastSave')));
+ const h=ctx.gameBoot(g.readStoredSave());
  assert.equal(h.claimRainbowPepper(e),false);assert.equal(h.save.inventory['Rainbow Pepper'],1);
  const j=ctx.gameBoot();j.save.inventory['Rainbow Pepper']=3;assert.equal(j.claimRainbowPepper(e),true);assert.equal(j.save.inventory['Rainbow Pepper'],4);
 });

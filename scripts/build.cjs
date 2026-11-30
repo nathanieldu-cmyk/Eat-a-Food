@@ -5,6 +5,7 @@ const {createHash} = require('node:crypto');
 const JavaScriptObfuscator = require('javascript-obfuscator');
 
 const root = path.resolve(__dirname, '..');
+require('./build-save-crypto.cjs');
 const output = path.join(root, 'dist');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script\s+src="([^"?]+)(?:\?[^\"]*)?"\s*><\/script>/g)].map(match => match[1]);
@@ -60,7 +61,8 @@ for (const filename of scripts) {
     seed: createHash('sha256').update(source).digest().readUInt32BE(0) || 1,
   }).getObfuscatedCode();
   new vm.Script(result, {filename});
-  fs.writeFileSync(path.join(output, filename), result + '\n');
+  const notice = filename === 'save-crypto.js' ? '/*! @noble/ciphers\n' + fs.readFileSync(path.join(__dirname, 'noble-ciphers-LICENSE.txt'), 'utf8') + '*/\n' : '';
+  fs.writeFileSync(path.join(output, filename), notice + result + '\n');
   console.log(`Protected ${filename}`);
 }
 console.log('Production files ready in dist/ (no readable game source or source maps).');

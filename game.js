@@ -1,4 +1,6 @@
 (() => {
+  const saveCrypto = window.GameSaveCrypto;
+  delete window.GameSaveCrypto;
   const GAME_VERSION = (() => {
     const src = (document.currentScript && document.currentScript.src) || "";
     const match = src.match(/[?&]v=(\d+)/);
@@ -140,7 +142,8 @@
   // Size stores the full sprinkle value. The model still grows at the old pace
   // and stops at the old max radius of 120.
   const SPRINKLE_GROWTH_SCALE = 55;
-  const STORAGE_KEY = "eatAFoodLastSave";
+  const STORAGE_KEY = "eatAFoodEncryptedSave";
+  const PREVIOUS_SAVE_KEY = "eatAFoodLastSave";
   let storedSaveData;
   let saveReloading = false;
   const SAVE_VERSION = 2;
@@ -617,13 +620,13 @@
         ...runRewardWeather(),
       },
     } : save;
-    return JSON.stringify({format: SAVE_BACKUP_FORMAT, version: 1, progress});
+    return saveCrypto.seal(JSON.stringify({format: SAVE_BACKUP_FORMAT, version: 1, progress}), "backup");
   }
 
   function readSaveCode(code) {
     if (!code.trim() || code.length > MAX_SAVE_BACKUP_SIZE) return null;
     try {
-      const backup = JSON.parse(code);
+      const backup = JSON.parse(saveCrypto.open(code, "backup"));
       const progress = backup?.progress;
       const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
       const isCount = value => Number.isSafeInteger(value) && value >= 0;
@@ -724,26 +727,41 @@
 
   function readSaveData() {
     if (storedSaveData !== undefined) return storedSaveData;
-    // A tab resumes its own snapshot; a newly opened tab copies the device's last save.
-    let raw = null;
-    try { raw = sessionStorage.getItem(STORAGE_KEY); } catch { /* Storage may be unavailable. */ }
+    // A tab resumes its own snapshot; a new tab copies the device's last save.
+    let raw = null, legacy = false, fromSession = false;
+    try {
+      raw = sessionStorage.getItem(STORAGE_KEY);
+      if (raw === null) { raw = sessionStorage.getItem(PREVIOUS_SAVE_KEY); legacy = raw !== null; }
+      fromSession = raw !== null;
+    } catch { /* Storage may be unavailable. */ }
     if (raw === null) {
-      try { raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY); }
-      catch { /* A first visit can still start without browser storage. */ }
+      try {
+        raw = localStorage.getItem(STORAGE_KEY);
+        if (raw === null) {
+          raw = localStorage.getItem(PREVIOUS_SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
+          legacy = raw !== null;
+        }
+      } catch { /* A first visit can still start without browser storage. */ }
     }
-    storedSaveData = raw;
+    // Only old browser keys accept JSON during migration; encrypted storage never does.
+    storedSaveData = raw === null ? null : legacy ? raw : saveCrypto.open(raw, "storage");
     if (raw !== null) {
-      try { sessionStorage.setItem(STORAGE_KEY, raw); } catch { /* Keep this tab's in-memory copy. */ }
+      const encrypted = legacy ? saveCrypto.seal(storedSaveData, "storage") : raw;
+      try { sessionStorage.setItem(STORAGE_KEY, encrypted); } catch { /* Keep this tab's in-memory copy. */ }
+      if (legacy && !fromSession) {
+        try { localStorage.setItem(STORAGE_KEY, encrypted); } catch { /* The tab snapshot may still be saved. */ }
+      }
     }
-    return raw;
+    return storedSaveData;
   }
 
   function writeSave(data) {
     if (saveReloading) return false;
     const raw = JSON.stringify(data);
+    const encrypted = saveCrypto.seal(raw, "storage");
     let saved = false;
-    try { sessionStorage.setItem(STORAGE_KEY, raw); saved = true; } catch { /* Try the device backup too. */ }
-    try { localStorage.setItem(STORAGE_KEY, raw); saved = true; } catch { /* The tab snapshot may still be saved. */ }
+    try { sessionStorage.setItem(STORAGE_KEY, encrypted); saved = true; } catch { /* Try the device backup too. */ }
+    try { localStorage.setItem(STORAGE_KEY, encrypted); saved = true; } catch { /* The tab snapshot may still be saved. */ }
     if (!saved) throw new Error("Browser storage is unavailable");
     storedSaveData = raw;
     return true;
@@ -6064,7 +6082,7 @@
   document.getElementById("save-restore").addEventListener("click", () => {
     const restored = readSaveCode(saveCodeEl.value);
     if (!restored) {
-      saveStatusEl.textContent = "Enter a valid Eat a Food save code.";
+      saveStatusEl.textContent = "Invalid or altered save code. Paste an encrypted Eat a Food save.";
       return;
     }
     if (!window.confirm("Replace the progress in this tab with this backup? Other tabs and devices keep their progress.")) return;

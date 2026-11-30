@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {test} = require('node:test');
-const key = 'eatAFoodLastSave';
+const key = 'eatAFoodEncryptedSave';
 const legacyKey = 'sprinkleFeastSave';
 const source = fs.readFileSync(path.join(__dirname, '..', 'game.js'), 'utf8');
 const harness = fs.readFileSync(path.join(__dirname, 'bento.test.cjs'), 'utf8').split('const thresholds =')[0]
@@ -102,4 +102,15 @@ test('another tab’s gift ledger and inventory cannot alter this save', () => {
   assert.equal(first.claimRainbowPepper({id:'shared',type:'rainbow-pepper',startsAt:now-1000,endsAt:now+59000}), true);
   assert.equal(first.save.inventory['Rainbow Pepper'], 1);
   assert.equal(second.save.inventory['Rainbow Pepper'], 9);
+});
+
+test('migrating an older tab snapshot does not overwrite a newer encrypted device backup', () => {
+  const current=boot(); current.save.diamonds=90; current.persistSave();
+  const before=current.local.get(key);
+  const oldSession=new Map([['eatAFoodLastSave',JSON.stringify({...current.save,diamonds:5})]]);
+  const older=boot(current.local,oldSession);
+  assert.equal(older.save.diamonds,5);
+  assert.equal(current.local.get(key),before);
+  assert.equal(boot(current.local).save.diamonds,90);
+  assert.match(oldSession.get(key),/^EAF2\./);
 });

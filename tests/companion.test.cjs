@@ -12,12 +12,13 @@ function boot() {
   const math = Object.create(Math);
   math.random = () => 0.9;
   const context = vm.createContext({
-    window: {}, console, Math: math, performance: { now: () => 1000 },
+    window: {}, console, Math: math, TextEncoder, TextDecoder, btoa, atob, performance: { now: () => 1000 },
     setTimeout() {},
-    crypto: { randomUUID: () => `food-${++id}` },
+    crypto: { randomUUID: () => `food-${++id}`, getRandomValues: require("node:crypto").getRandomValues },
     document: { currentScript: { src: 'game.js?v=197' }, getElementById: () => ({}) },
     localStorage: { getItem: () => null, setItem() {} },
   });
+  vm.runInContext(fs.readFileSync(path.join(root, 'save-crypto.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(root, 'relics.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(root, 'foods.js'), 'utf8'), context);
   const marker = '  bestRunEl.textContent = `${save.bestRun} foods`;';

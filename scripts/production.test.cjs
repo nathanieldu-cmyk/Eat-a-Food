@@ -11,7 +11,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const scripts = [...html.matchAll(/<script\s+src="([^"?]+)(?:\?[^\"]*)?"\s*><\/script>/g)].map(match => match[1]);
 
 test('every game script is transformed, parses and has no source maps', () => {
-  assert.equal(scripts.length, 10);
+  assert.equal(scripts.length, 11);
   for (const name of scripts) {
     const built = read(output, name);
     assert.notEqual(built, read(root, name), name);
@@ -77,5 +77,21 @@ test('protected pack purchases, rolls, equipment effects and diamond rewards mat
   }
   for (const relic of source.relics) {
     assert.deepEqual(plain(built.effectsForKey(relic.key)), plain(source.effectsForKey(relic.key)));
+  }
+});
+
+test('protected save encryption interoperates with source and still rejects tampered data', () => {
+  function cipher(dir) {
+    const context = vm.createContext({window:{},TextEncoder,TextDecoder,btoa,atob,crypto:require('node:crypto')});
+    vm.runInContext(read(dir,'save-crypto.js'),context,{timeout:10000});
+    return context.window.GameSaveCrypto;
+  }
+  const source=cipher(root),built=cipher(output),plain='{"inventory":{"Peanut":3},"diamonds":123,"label":"🍱"}';
+  for(const purpose of ['backup','storage']) {
+    const code=source.seal(plain,purpose);
+    assert.equal(built.open(code,purpose),plain);
+    assert.equal(source.open(built.seal(plain,purpose),purpose),plain);
+    const bytes=Buffer.from(code.slice(5),'base64url'); bytes[30]^=1;
+    assert.throws(()=>built.open('EAF2.'+bytes.toString('base64url'),purpose));
   }
 });

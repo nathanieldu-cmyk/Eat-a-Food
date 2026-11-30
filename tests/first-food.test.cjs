@@ -13,12 +13,12 @@ test('first-time players start with only Peanut and their first run reward canno
  // The same roll normally produces Peanut, but the first reward excludes it.
  usePeanutRoll(g);assert.equal(g.pullFood().name,'Peanut');
  g.state.foodsEarned=1;const first=g.bankPendingFoods();assert.notEqual(first[0],'Peanut');assert.equal(g.save.firstRunRewardClaimed,true);
- const reloaded=ctx.gameBoot(JSON.parse(g.storage.get('eatAFoodLastSave')));usePeanutRoll(reloaded);reloaded.state.foodsEarned=1;
+ const reloaded=ctx.gameBoot(g.readStoredSave());usePeanutRoll(reloaded);reloaded.state.foodsEarned=1;
  assert.equal(reloaded.bankPendingFoods()[0],'Peanut','later rewards restore normal odds');
 });
 test('no-food runs and reloads preserve the first reward guarantee; tutorial replay cannot renew it',()=>{
  const g=fresh();g.bankPendingFoods();assert.equal(g.save.firstRunRewardClaimed,false);
- const reloaded=ctx.gameBoot(JSON.parse(g.storage.get('eatAFoodLastSave')));assert.equal(reloaded.save.firstRunRewardClaimed,false);
+ const reloaded=ctx.gameBoot(g.readStoredSave());assert.equal(reloaded.save.firstRunRewardClaimed,false);
  usePeanutRoll(reloaded);reloaded.state.foodsEarned=1;assert.notEqual(reloaded.bankPendingFoods()[0],'Peanut');
  reloaded.setTutorialStep('start');assert.equal(reloaded.save.firstRunRewardClaimed,true);assert.equal(reloaded.bankPendingFoods()[0],'Peanut');
 });

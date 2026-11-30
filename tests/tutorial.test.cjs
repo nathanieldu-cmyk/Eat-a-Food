@@ -69,7 +69,7 @@ test('new saves start the tutorial, existing saves skip it, and saved steps surv
  const fresh=gameCtx.gameBoot(undefined,true);assert.equal(fresh.save.tutorial.step,'start');
  const legacy=JSON.parse(JSON.stringify(fresh.save));delete legacy.tutorial;assert.equal(gameCtx.gameBoot(legacy).save.tutorial.step,'done');
  for(const step of ['collect','equip','bento','potions','craft-info','multiplayer-info','finish','done']){
-   fresh.setTutorialStep(step);const reloaded=gameCtx.gameBoot(JSON.parse(fresh.storage.get('eatAFoodLastSave')));assert.equal(reloaded.save.tutorial.step,step);
+   fresh.setTutorialStep(step);const reloaded=gameCtx.gameBoot(fresh.readStoredSave());assert.equal(reloaded.save.tutorial.step,step);
  }
  fresh.setTutorialStep('invalid');assert.equal(fresh.save.tutorial.step,'done');
 });
