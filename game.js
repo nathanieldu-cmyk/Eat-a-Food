@@ -98,7 +98,6 @@
   const luckLabelEl = document.getElementById("luck-label");
   const luckNoticeEl = document.getElementById("luck-notice");
   const potionStatusEl = document.getElementById("potion-status");
-  const lobbyHintEl = document.getElementById("lobby-hint");
   const leaderboardEl = document.getElementById("leaderboard");
   const leaderboardListEl = document.getElementById("leaderboard-list");
   const afterRunActionsEl = document.getElementById("after-run-actions");
@@ -1145,7 +1144,6 @@
       }
     }
     if (view) view.distance = LOBBY_CAMERA_DISTANCE;
-    lobbyHintEl.classList.remove("hidden");
     clearRivalsIfArenaEmpty();
   }
 
@@ -4313,7 +4311,6 @@
     state.onShopPad = false;
     state.onCraftPad = false;
     state.onRelicPad = false;
-    lobbyHintEl.classList.add("hidden");
     state.foodsEarned = 0;
     state.foodWeather = [];
     state.foodWeatherEvents = [];
@@ -5034,7 +5031,6 @@
     state.foodWeather = [];
     state.foodWeatherEvents = [];
     state.particles = [];
-    lobbyHintEl.classList.add("hidden");
     overlay.classList.add("hidden");
     endBtn.disabled = false;
     inventoryBtn.disabled = true;

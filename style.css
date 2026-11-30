@@ -138,29 +138,6 @@ h1 {
   cursor: grabbing;
 }
 
-.lobby-hint {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: 92%;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(20, 12, 8, 0.72);
-  border: 1px solid rgba(255, 243, 224, 0.16);
-  color: var(--cream-soft);
-  font-size: 0.82rem;
-  font-weight: 700;
-  white-space: normal;
-  text-align: center;
-  line-height: 1.35;
-  pointer-events: none;
-}
-
-.lobby-hint.hidden {
-  display: none;
-}
-
 .leaderboard {
   position: absolute;
   top: 12px;
@@ -1103,7 +1080,6 @@ h1 {
   .panel { max-height: calc(100% - 16px); padding: 16px; overflow-y: auto; gap: 10px; }
   .panel h2 { font-size: 1.4rem; }
   .panel p { font-size: 0.85rem; }
-  .lobby-hint { font-size: 0.66rem; bottom: 8px; padding: 4px 8px; }
   .leaderboard { font-size: 0.65rem; min-width: 120px; top: 8px; right: 8px; padding: 6px; }
   .shop-modal { padding: 10px; }
   .shop-panel { max-height: calc(100dvh - 20px); overflow-y: auto; overscroll-behavior: contain; }
