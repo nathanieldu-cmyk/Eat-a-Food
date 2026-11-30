@@ -3,6 +3,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {createHash} = require('node:crypto');
 const JavaScriptObfuscator = require('javascript-obfuscator');
+const protectFoods = require('./protect-foods.cjs');
 
 const root = path.resolve(__dirname, '..');
 require('./build-save-crypto.cjs');
@@ -36,7 +37,9 @@ copyAssets('vendor', new Set(['.js']));
 
 for (const filename of scripts) {
   if (!/^[a-z][a-z0-9-]*\.js$/.test(filename)) throw new Error(`Unexpected script: ${filename}`);
-  const source = fs.readFileSync(path.join(root, filename), 'utf8');
+  const editableSource = fs.readFileSync(path.join(root, filename), 'utf8');
+  const foodData = filename === 'foods.js';
+  const source = foodData ? protectFoods(editableSource) : editableSource;
   // Avoid control-flow inflation and debugger traps in an animation-heavy game.
   // Preserve property names shared by modules, DOM APIs and existing player saves.
   const result = JavaScriptObfuscator.obfuscate(source, {
@@ -52,16 +55,18 @@ for (const filename of scripts) {
     disableConsoleOutput: false,
     selfDefending: false,
     simplify: true,
+    numbersToExpressions: foodData,
+    transformObjectKeys: foodData,
     stringArray: true,
-    stringArrayEncoding: ['base64'],
-    stringArrayThreshold: 0.8,
+    stringArrayEncoding: foodData ? ['rc4'] : ['base64'],
+    stringArrayThreshold: foodData ? 1 : 0.8,
     stringArrayRotate: true,
     stringArrayShuffle: true,
     sourceMap: false,
     seed: createHash('sha256').update(source).digest().readUInt32BE(0) || 1,
   }).getObfuscatedCode();
   new vm.Script(result, {filename});
-  const notice = filename === 'save-crypto.js' ? '/*! @noble/ciphers\n' + fs.readFileSync(path.join(__dirname, 'noble-ciphers-LICENSE.txt'), 'utf8') + '*/\n' : '';
+  const notice = filename === 'save-crypto.js' || foodData ? '/*! @noble/ciphers\n' + fs.readFileSync(path.join(__dirname, 'noble-ciphers-LICENSE.txt'), 'utf8') + '*/\n' : '';
   fs.writeFileSync(path.join(output, filename), notice + result + '\n');
   console.log(`Protected ${filename}`);
 }

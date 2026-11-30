@@ -47,7 +47,7 @@ test('script ordering and versions are preserved for multiplayer updates and sav
 });
 
 function load(dir) {
-  const context = vm.createContext({window: {}, Math});
+  const context = vm.createContext({window: {}, Math, TextDecoder, atob});
   for (const name of ['foods.js', 'relics.js', 'relic-opening.js']) {
     vm.runInContext(read(dir, name), context, {filename: name, timeout: 10000});
   }
@@ -63,6 +63,32 @@ test('protected food definitions and relic save normalization match editable sou
     assert.deepEqual(plain(built.GameRelics.normalize(saved)), plain(source.GameRelics.normalize(saved)));
   }
   assert.deepEqual(plain(built.GameRelicReveal.revealTimings), plain(source.GameRelicReveal.revealTimings));
+});
+
+test('food names, stat keys and full numeric rows are absent from the encrypted production table', () => {
+  const built = read(output, 'foods.js');
+  const source = load(root).FOOD_LIST;
+  for (const food of source) {
+    assert.ok(!built.includes(JSON.stringify(food)), `${food.name}: exposed row`);
+    for (const key of Object.keys(food)) {
+      assert.ok(!built.includes(JSON.stringify(key) + ':'), `${food.name}: exposed ${key}`);
+    }
+    assert.ok(!built.includes(JSON.stringify(food.name)), `${food.name}: exposed name`);
+    assert.ok(!built.includes(JSON.stringify(food.model)), `${food.name}: exposed model`);
+  }
+  assert.doesNotMatch(built, /name:\s*["']Apple["']|speed:\s*0\.91|odds:\s*25/);
+});
+
+test('fresh food-data encryption changes its payload while preserving every food value exactly', () => {
+  const protectFoods = require('./protect-foods.cjs');
+  const source = read(root, 'foods.js');
+  const first = protectFoods(source), second = protectFoods(source);
+  assert.notEqual(first, second);
+  for (const code of [first, second]) {
+    const context = vm.createContext({window: {}, TextDecoder, atob});
+    vm.runInContext(code, context, {timeout: 10000});
+    assert.deepEqual(plain(context.window.FOOD_LIST), plain(load(root).FOOD_LIST));
+  }
 });
 
 test('protected pack purchases, rolls, equipment effects and diamond rewards match source', () => {
