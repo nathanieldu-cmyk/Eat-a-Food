@@ -615,7 +615,7 @@
       ...save,
       pendingRun: {
         points: state.points,
-        carryPoints: (state.points * foodGainFactor()) % POINTS_PER_FOOD,
+        carryPoints: foodMeterPoints() % POINTS_PER_FOOD,
         relicKey: state.runRelicKey,
         ...runRewardWeather(),
       },
@@ -829,6 +829,7 @@
     runStartedAtEpoch: null,
     autoFarmRestartTimer: null,
     points: 0,
+    eatingPoints: 0,
     foodsEarned: 0,
     foodWeather: [],
     foodWeatherEvents: [],
@@ -1567,34 +1568,50 @@
     return ((1 + mult) / 2) * Math.pow(1.25, boostStacks("points"));
   }
 
-  function foodsFromPoints(pts) {
-    return Math.floor((pts * foodGainFactor()) / POINTS_PER_FOOD);
+  function foodMeterPoints() {
+    return (state.points - state.eatingPoints) * foodGainFactor() + state.eatingPoints;
+  }
+
+  function foodsFromPoints() {
+    return Math.floor(foodMeterPoints() / POINTS_PER_FOOD);
   }
 
   function restoreCarriedPoints() {
+    state.eatingPoints = 0;
     state.points = save.carryPoints / foodGainFactor();
   }
 
   function addPoints(amount) {
-    const before = foodsFromPoints(state.points);
+    const before = foodsFromPoints();
     state.points += amount;
-    const after = foodsFromPoints(state.points);
+    const after = foodsFromPoints();
     for (let i = 0; i < after - before; i++) awardRunFood();
     updateHud();
   }
 
-  // Eating another food awards at most 10 base foods, before the weather bonus.
-  function addEatPoints(amount) {
-    const before = foodsFromPoints(state.points);
-    state.points += amount;
-    const natural = foodsFromPoints(state.points) - before;
-    const gained = Math.min(10, natural);
-    if (natural > 10) {
-      const factor = foodGainFactor();
-      const into = (state.points * factor) % POINTS_PER_FOOD;
-      state.points = ((before + 10) * POINTS_PER_FOOD + into) / factor;
+  function eatPointsForSize(size) {
+    if (!Number.isFinite(size) || size <= 0) return 0;
+    let points = 0;
+    let lower = 0;
+    let upper = 10_000;
+    let divisor = 1;
+    while (size > upper) {
+      points += (upper - lower) / divisor;
+      lower = upper;
+      upper *= 10;
+      divisor *= 10;
     }
-    for (let i = 0; i < gained; i++) awardRunFood();
+    return points + (size - lower) / divisor;
+  }
+
+  function addEatPoints(preySize) {
+    const points = eatPointsForSize(preySize);
+    if (!points) return;
+    const before = foodsFromPoints();
+    state.points += points;
+    state.eatingPoints += points;
+    const earned = foodsFromPoints() - before;
+    for (let i = 0; i < earned; i++) awardRunFood();
     updateHud();
   }
 
@@ -1645,10 +1662,8 @@
 
     const preySize = prey.size;
     eater.size += preySize * growthForEat(eater);
-    // Every 10 of their size → 1 point; foodGainFactor applies the points multiplier.
-    // At most 10 foods from one eat. Guests apply that on their own save.
-    if (eater === state.player && (prey.isRival || prey.netId)) addEatPoints(preySize / 10 * (eater.relicEffects?.rivalPoints || 1));
-    if (net.role === "host" && eater.netId) netSend({ t: "ev", kind: "eat", id: eater.netId, preySize, pts: preySize / 10 * (eater.relicEffects?.rivalPoints || 1) });
+    if (eater === state.player && (prey.isRival || prey.netId)) addEatPoints(preySize);
+    if (net.role === "host" && eater.netId) netSend({ t: "ev", kind: "eat", id: eater.netId, preySize });
     burst(prey.x, prey.y, prey.tier.color);
     prey.eaten = true;
     if (prey.netId) {
@@ -4157,7 +4172,7 @@
   }
 
   function updateHud() {
-    const effective = state.running ? state.points * foodGainFactor() : save.carryPoints;
+    const effective = state.running ? foodMeterPoints() : save.carryPoints;
     const shownPoints = state.running ? state.points : save.carryPoints / foodGainFactor(equippedTier());
     pointsEl.textContent = Math.floor(shownPoints).toLocaleString();
     const into = effective % POINTS_PER_FOOD;
@@ -4381,6 +4396,7 @@
     const pending = save.pendingRun;
     if (!pending) return;
     state.running = true;
+    state.eatingPoints = 0;
     state.points = pending.points;
     state.foodWeather = pending.foodWeather;
     state.foodsEarned = pending.foodWeather.length;
@@ -4407,7 +4423,7 @@
     peanutMeterHintEl.classList.remove("active");
     peanutMeterHintEl.setAttribute("aria-hidden", "true");
 
-    save.carryPoints = pending?.carryPoints ?? (state.points * foodGainFactor()) % POINTS_PER_FOOD;
+    save.carryPoints = pending?.carryPoints ?? foodMeterPoints() % POINTS_PER_FOOD;
 
     const earned = state.foodsEarned;
     const seenBefore = new Set(Object.keys(save.discovered || {}));
@@ -5157,7 +5173,7 @@
     if (msg.t === "snap" && net.role === "guest") applySnap(msg);
     if (msg.t === "ev" && net.role === "guest" && msg.id === net.id && state.running) {
       if (msg.kind === "eat") {
-        addEatPoints(Number.isFinite(msg.pts) ? msg.pts : Number(msg.preySize) / 10);
+        addEatPoints(msg.preySize);
       }
       if (msg.kind === "pts") addPoints(Number(msg.pts) || 0);
       if (msg.kind === "dead") {
