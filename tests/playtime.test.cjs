@@ -45,6 +45,6 @@ test('replayed old intervals remain harmless after recent interval history is pr
 });
 test('storage failures return unavailable rather than inventing a zero-hour total',async()=>{
   const {createPlaytimeHandler}=await core;
-  const handle=createPlaytimeHandler({store:{started:async()=>{throw Error('offline');},totals:async()=>0},secret:'test-only-'.repeat(5)});
-  assert.equal((await handle(new Request('https://game.test/api/playtime?action=stats'))).status,503);
+  const handle=createPlaytimeHandler({store:{started:async()=>{throw Error('offline');},records:async()=>[]},secret:'test-only-'.repeat(5),reportKey:'test-report'});
+  assert.equal((await handle(new Request('https://game.test/api/playtime?action=stats',{headers:{authorization:'Bearer test-report'}}))).status,503);
 });

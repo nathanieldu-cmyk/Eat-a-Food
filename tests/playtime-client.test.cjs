@@ -29,11 +29,11 @@ async function boot(options={}) {
     async openSettings(){element('settings-dialog').open=true;observer();await drain();},
   };
 }
-test('client records visible focused in-game time and shows shared hours in Settings',async()=>{
+test('client records focused playtime with no Settings UI or public statistics requests',async()=>{
   const g=await boot();await g.advance(60000);
-  assert.equal((await g.backend.stats()).totalMs,60000);
-  await g.openSettings();assert.match(g.element('player-hours-total').textContent,/0\.02 hours/);
-  assert.match(g.element('player-hours-detail').textContent,/Recorded since/);
+  const report=await g.backend.stats();assert.equal(report.totalMs,60000);assert.equal(report.overview.visits,1);
+  assert.deepEqual([...g.elements.keys()],['overlay']);
+  assert.doesNotMatch(source,/player-hours|settings-dialog|action=stats/);
 });
 test('loading, the welcome screen, hidden tabs and unfocused windows do not accumulate playtime',async()=>{
   const g=await boot({state:{ready:false,entered:false}});await g.advance(60000);assert.equal((await g.backend.stats()).totalMs,0);
@@ -42,12 +42,18 @@ test('loading, the welcome screen, hidden tabs and unfocused windows do not accu
   g.state.hidden=true;g.events.visibilitychange();await g.drain();await g.advance(60000);assert.equal((await g.backend.stats()).totalMs,60000);
   g.state.hidden=false;g.state.focused=false;g.events.focus();await g.advance(60000);assert.equal((await g.backend.stats()).totalMs,60000);
 });
-test('owner opt-out updates shared totals, persists separately from saves, and stops future recording',async()=>{
-  const g=await boot();await g.advance(60000);const include=g.element('playtime-include');include.checked=false;await include.events.change();await g.drain();
-  assert.equal((await g.backend.stats()).totalMs,0);assert.equal(g.local.get('eatAFoodPlaytimeIncluded'),'false');
-  assert.match(g.element('player-hours-status').textContent,/excluded/);
-  await g.advance(120000);assert.equal((await g.backend.stats()).totalMs,0);
-  const later=await boot({local:g.local});assert.equal(later.element('playtime-include').checked,false);
+test('the existing owner-device exclusion persists after the Settings controls are removed',async()=>{
+  const local=new Map([['eatAFoodPlaytimeIncluded','false']]);const g=await boot({local});
+  await g.advance(120000);const report=await g.backend.stats();assert.equal(report.totalMs,0);assert.equal(report.overview.visits,0);
+  assert.equal(g.local.get('eatAFoodPlaytimeIncluded'),'false');assert.equal(g.elements.size,0);
+});
+test('a visible welcome screen records a visit without adding playtime',async()=>{
+  const g=await boot({state:{ready:false,entered:false}});await g.advance(60000);
+  const report=await g.backend.stats();assert.equal(report.totalMs,0);assert.equal(report.overview.uniquePlayers,1);assert.equal(report.overview.visits,1);assert.equal(report.overview.engagedPlayers,0);
+});
+test('a background tab records no visits until it becomes visible and focused',async()=>{
+  const g=await boot({state:{hidden:true,focused:false}});await g.advance(60000);assert.equal((await g.backend.stats()).overview.visits,0);
+  g.state.hidden=false;g.state.focused=true;g.events.focus();await g.drain();assert.equal((await g.backend.stats()).overview.visits,1);
 });
 test('a lost acknowledgement is retried without adding the same time twice',async()=>{
   const g=await boot();g.network.failAfterAcceptOnce=true;await g.advance(60000);
