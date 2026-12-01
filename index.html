@@ -126,6 +126,15 @@
       <input id="sfx-volume" type="range" min="0" max="100" value="100" />
       <label id="music-setting" class="settings-row"><span>Music enabled</span><input id="music-enabled" type="checkbox" checked /></label>
     </section>
+    <section class="settings-section" aria-labelledby="player-hours-title">
+      <h3 id="player-hours-title">Player playtime</h3>
+      <p>Total playtime across all included devices: <strong id="player-hours-total">Open Settings to load</strong></p>
+      <p id="player-hours-detail">Counts active play in a visible tab, including Auto Farm.</p>
+      <label class="settings-row"><span>Include this device in the total</span><input id="playtime-include" type="checkbox" checked /></label>
+      <p>Turn this off on your devices to see only other players’ hours. This setting stays on this device and is not copied with saves.</p>
+      <button id="player-hours-refresh" class="btn ghost small" type="button">Refresh total</button>
+      <p id="player-hours-status" role="status"></p>
+    </section>
     <section class="settings-section" aria-labelledby="save-settings-title">
       <h3 id="save-settings-title">Game save</h3>
       <p>Progress saves automatically on this device. Restoring a save changes only this tab. Copies on other tabs and devices stay independent.</p>
@@ -325,5 +334,6 @@
   <script src="giveaway.js?v=1"></script>
   <script src="bento-fit.js?v=1"></script>
   <script src="tutorial.js?v=8"></script>
+  <script src="playtime.js?v=1"></script>
 </body>
 </html>

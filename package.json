@@ -14,5 +14,8 @@
     "@noble/ciphers": "2.4.0",
     "esbuild": "0.28.2",
     "javascript-obfuscator": "5.10.1"
+  },
+  "dependencies": {
+    "@vercel/blob": "2.9.0"
   }
 }
