@@ -70,7 +70,7 @@ window.FOOD_LIST = [
     // Mythic — avg speed ~2.80
     { name: "Rice", emoji: "🍚", rarity: "mythic", points: 13.0, growth: 11.2, speed: 2.8, odds: 100000000, model: "rice-cartoon3.glb", color: "#f7f4ee", rim: "#e8d8c0" },
     { name: "Ramen", emoji: "🍜", rarity: "mythic", points: 12.3, growth: 10.6, speed: 2.72, odds: 90000000, model: "ramen-cartoon3.glb", color: "#e8a15a", rim: "#f4e4c8" },
-    { name: "Steak", emoji: "🥩", rarity: "mythic", points: 11.5, growth: 9.4, speed: 3.35, odds: 80000000, model: "steak-cartoon3.glb", color: "#a84838", rim: "#6a2820" },
+    { name: "Steak", emoji: "🥩", rarity: "mythic", points: 11.5, growth: 9.4, speed: 3.35, odds: 80000000, model: "steak-ribeye.glb", color: "#a84838", rim: "#6a2820" },
     { name: "Boba", emoji: "🧋", rarity: "mythic", points: 11.0, growth: 9.8, speed: 3.2, odds: 75000000, model: "boba-cartoon3.glb", color: "#c4a07a", rim: "#2a241c" },
     { name: "Hotdog", emoji: "🌭", rarity: "mythic", points: 10.7, growth: 8.9, speed: 2.15, odds: 70000000, model: "hotdog-cartoon3.glb", color: "#e05838", rim: "#f0d2a0" },
     { name: "Sushi", emoji: "🍣", rarity: "mythic", points: 10.3, growth: 9.2, speed: 2.35, odds: 60000000, model: "sushi-cartoon3.glb", color: "#f4a0a0", rim: "#f7f4ee" },
