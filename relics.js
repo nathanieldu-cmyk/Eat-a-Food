@@ -27,7 +27,7 @@
     families: [
       {id:'spoon', name:'Spoon', icon:'🥄', weight:51, stats:{sprinklePoints:[5,8,12,17,23,30]}},
       {id:'fork', name:'Fork', icon:'🍴', weight:51, stats:{sprinkleGrowth:[5,8,12,17,23,30]}},
-      {id:'chili', name:'Chili Charm', icon:'🌶️', weight:51, stats:{speed:[3,5,7,10,12,15]}},
+      {id:'chili', name:'Chili Charm', icon:'🌶️', weight:51, stats:{speed:[4,6,8,12,16,22]},rarityStats:{godly:{speed:28}}},
       {id:'dish', name:'Diamond Dish', icon:'💎', weight:51, stats:{diamonds:[5,10,15,25,35,50]}},
       {id:'badge', name:'Chef’s Badge', icon:'🏅', weight:41, stats:{speed:[1,3,4,6,8,10],sprinkleGrowth:[2,5,8,10,14,17],sprinklePoints:[2,5,8,10,14,17]},rarityStats:{godly:{sprinkleGrowth:25,sprinklePoints:25}}},
       {id:'tooth', name:'Hunter’s Tooth', icon:'🦷', weight:51, stats:{rivalGrowth:[8,13,20,28,38,50]}},

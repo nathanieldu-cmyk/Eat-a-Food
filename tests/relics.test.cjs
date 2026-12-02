@@ -7,7 +7,7 @@ function api(){const window={};vm.runInNewContext(relicSource,{window,Math});ret
 const saveFor=a=>({diamonds:100000,inventory:{Peanut:1},relics:a.emptySave()});
 const rarityNames=['common','uncommon','rare','epic','legendary','mythic'];
 const expected={
- spoon:{sprinklePoints:[5,8,12,17,23,30]},fork:{sprinkleGrowth:[5,8,12,17,23,30]},chili:{speed:[3,5,7,10,12,15]},dish:{diamonds:[5,10,15,25,35,50]},
+ spoon:{sprinklePoints:[5,8,12,17,23,30]},fork:{sprinkleGrowth:[5,8,12,17,23,30]},chili:{speed:[4,6,8,12,16,22]},dish:{diamonds:[5,10,15,25,35,50]},
  badge:{speed:[1,3,4,6,8,10],sprinkleGrowth:[2,5,8,10,14,17],sprinklePoints:[2,5,8,10,14,17]},
  tooth:{rivalGrowth:[8,13,20,28,38,50]},magnet:{pickupRange:[4,6,9,12,16,20]},clover:{luck:[10,20,35,50,75,100]},
 };
@@ -219,11 +219,11 @@ test('a failed roll in the last pack leaves all diamonds and relics unchanged',(
  const a=api(),save=saveFor(a),before=JSON.stringify(save);let calls=0;assert.throws(()=>a.buyPacks(save,'common',3,false,()=>++calls===18?NaN:0));assert.equal(calls,18);assert.equal(JSON.stringify(save),before);
 });
 
-test('Godly uses exact Chef badge bonuses, derives other Mythic bonuses and remains combine-only',()=>{
+test('Godly uses exact Chili Charm and Chef badge bonuses and remains combine-only',()=>{
  const a=api();assert.equal(a.relics.filter(row=>row.rarity==='godly').length,8);
  for(const [family,stats]of Object.entries(expected)){
   const relic=a.getRelic(`godly:${family}`);
-  assert.deepEqual(plain(relic.stats),family==='badge'?{speed:15,sprinkleGrowth:25,sprinklePoints:25}:Object.fromEntries(Object.entries(stats).map(([stat,values])=>[stat,values[5]>0?values[5]*1.5:values[5]])));
+  assert.deepEqual(plain(relic.stats),family==='chili'?{speed:28}:family==='badge'?{speed:15,sprinkleGrowth:25,sprinklePoints:25}:Object.fromEntries(Object.entries(stats).map(([stat,values])=>[stat,values[5]>0?values[5]*1.5:values[5]])));
   assert.equal(a.nextRelic(relic.key),null);assert.ok(!a.describe(relic.key).includes('undefined'));
  }
  assert.equal(a.packs.some(pack=>pack.id==='godly'||pack.odds.some(row=>row.rarity==='godly')),false);
@@ -244,7 +244,7 @@ test('five matching Mythics combine once into Godly, auto-equip, and survive the
 test('Godly source-specific bonuses, diamond rounding and eat rewards apply in real gameplay',()=>{
  for(const [family,stats]of Object.entries(expected)){
   const g=game(`godly:${family}`),f=g.state.player;
-  const pct=stat=>{if(family==='badge')return {speed:15,sprinkleGrowth:25,sprinklePoints:25}[stat]||0;const v=stats[stat]?.[5]||0;return v>0?v*1.5:v;};
+  const pct=stat=>{if(family==='chili')return stat==='speed'?28:0;if(family==='badge')return {speed:15,sprinkleGrowth:25,sprinklePoints:25}[stat]||0;const v=stats[stat]?.[5]||0;return v>0?v*1.5:v;};
   const growth=1+pct('growth')/100;
   near(g.moveSpeed(f),f.tier.speed*.5*(1+pct('speed')/100));
   near(g.growthForEat(f),f.tier.growth*growth*(1+pct('rivalGrowth')/100));
