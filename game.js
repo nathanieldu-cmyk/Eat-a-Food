@@ -1605,7 +1605,7 @@
   }
 
   function addEatPoints(preySize) {
-    const points = eatPointsForSize(preySize);
+    const points = eatPointsForSize(preySize) * window.GameRelics.effectsForKey(state.runRelicKey).rivalPoints;
     if (!points) return;
     const before = foodsFromPoints();
     state.points += points;

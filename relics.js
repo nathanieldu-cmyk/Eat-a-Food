@@ -1,7 +1,7 @@
 (() => {
   // All relic names, pack prices/odds, family chances and percentage stats live here.
   // Standard stat sequences: Common → Uncommon → Rare → Epic → Legendary → Mythic.
-  // Godly is combine-only: derive Mythic bonuses at 1.5× and retain Mythic penalties.
+  // Godly is combine-only: derive Mythic bonuses at 1.5× unless a family specifies exact stats.
   // Secret families define only their Secret stats and are available exclusively from pack drops.
   const config = {
     schema: 2,
@@ -29,18 +29,18 @@
       {id:'fork', name:'Fork', icon:'🍴', weight:51, stats:{sprinkleGrowth:[5,8,12,17,23,30]}},
       {id:'chili', name:'Chili Charm', icon:'🌶️', weight:51, stats:{speed:[3,5,7,10,12,15]}},
       {id:'dish', name:'Diamond Dish', icon:'💎', weight:51, stats:{diamonds:[5,10,15,25,35,50]}},
-      {id:'badge', name:'Chef’s Badge', icon:'🏅', weight:41, stats:{speed:[1,2,3,4,5,6],sprinkleGrowth:[2,4,6,8,12,15],sprinklePoints:[2,4,6,8,12,15]}},
+      {id:'badge', name:'Chef’s Badge', icon:'🏅', weight:41, stats:{speed:[1,3,4,6,8,10],sprinkleGrowth:[2,5,8,10,14,17],sprinklePoints:[2,5,8,10,14,17]},rarityStats:{godly:{sprinkleGrowth:25,sprinklePoints:25}}},
       {id:'tooth', name:'Hunter’s Tooth', icon:'🦷', weight:51, stats:{rivalGrowth:[8,13,20,28,38,50]}},
       {id:'magnet', name:'Sprinkles Magnet', icon:'🧲', weight:51, stats:{pickupRange:[4,6,9,12,16,20]}},
       {id:'clover', name:'Golden Clover', icon:'🍀', weight:51, stats:{luck:[10,20,35,50,75,100]}},
-      {id:'dragon', name:'Dragon Pepper', icon:'🐉', weight:1, rarities:['secret'], stats:{speed:[30],sprinkleGrowth:[25]}},
-      {id:'hat', name:'Royal Chef’s Hat', icon:'👨‍🍳', weight:1, rarities:['secret'], stats:{speed:[20],sprinklePoints:[25]}},
-      {id:'chopsticks', name:'Phantom Chopsticks', icon:'🥢', weight:1, rarities:['secret'], stats:{rivalGrowth:[80]}},
+      {id:'dragon', name:'Dragon Pepper', icon:'🐉', weight:1, rarities:['secret'], stats:{speed:[50],sprinkleGrowth:[30]}},
+      {id:'hat', name:'Royal Chef’s Hat', icon:'👨‍🍳', weight:1, rarities:['secret'], stats:{speed:[25],sprinklePoints:[30],sprinkleGrowth:[30]}},
+      {id:'chopsticks', name:'Phantom Chopsticks', icon:'🥢', weight:1, rarities:['secret'], stats:{rivalGrowth:[100],rivalPoints:[50]}},
       {id:'truffle', name:'Diamond Truffle', icon:'💠', weight:1, rarities:['secret'], stats:{diamonds:[100]}},
       {id:'forbidden', name:'Forbidden Fortune', icon:'🔮', weight:1, rarities:['secret'], stats:{luck:[200]}},
     ],
   };
-  const labels = {pickupRange:'sprinkle pickup distance',luck:'food luck during a run',growth:'growth from all sources',speed:'movement speed',sprinkleGrowth:'growth from sprinkles',sprinklePoints:'points from sprinkles',diamonds:'diamonds when banking a run',rivalGrowth:'growth from eating rivals',xsPoints:'points from extra-small sprinkles only'};
+  const labels = {pickupRange:'sprinkle pickup distance',luck:'food luck during a run',growth:'growth from all sources',speed:'movement speed',sprinkleGrowth:'growth from sprinkles',sprinklePoints:'points from sprinkles',diamonds:'diamonds when banking a run',rivalGrowth:'growth from eating rivals',rivalPoints:'points from eating rivals',xsPoints:'points from extra-small sprinkles only'};
   const keyFor = (family, rarity) => `${rarity}:${family}`;
   const count = raw => Number.isFinite(Number(raw)) ? Math.min(1e9,Math.max(0,Math.floor(Number(raw)))) : 0;
   const familiesForRarity = rarity => config.families.filter(family => family.rarities ? family.rarities.includes(rarity) : rarity !== 'secret');
@@ -55,7 +55,7 @@
     stats:Object.fromEntries(Object.entries(family.stats).map(([stat,values])=>{
       const sourceIndex=family.rarities ? family.rarities.indexOf(rarity.id) : rarity.inherits ? config.rarities.findIndex(row=>row.id===rarity.inherits) : index;
       const pct=values[sourceIndex];
-      return [stat,pct>0 ? pct*(rarity.bonusMultiplier||1) : pct];
+      return [stat,family.rarityStats?.[rarity.id]?.[stat] ?? (pct>0 ? pct*(rarity.bonusMultiplier||1) : pct)];
     })),
   })));
   const byKey = new Map(relics.map(relic=>[relic.key,relic]));
@@ -142,7 +142,7 @@
     return next.key;
   }
   function effectsForKey(key) {
-    const effects={pickupRange:1,speed:1,growth:1,sprinkleGrowth:1,sprinklePoints:1,rivalGrowth:1,xsPoints:1,diamonds:0,luck:0};
+    const effects={pickupRange:1,speed:1,growth:1,sprinkleGrowth:1,sprinklePoints:1,rivalGrowth:1,rivalPoints:1,xsPoints:1,diamonds:0,luck:0};
     const relic=getRelic(key);if(!relic)return effects;
     for(const [stat,pct]of Object.entries(relic.stats))effects[stat]=stat==='diamonds'||stat==='luck'?pct:1+pct/100;
     // Expand all-source growth once into the two gameplay source multipliers.

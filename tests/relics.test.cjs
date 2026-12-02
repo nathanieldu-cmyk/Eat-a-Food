@@ -8,7 +8,7 @@ const saveFor=a=>({diamonds:100000,inventory:{Peanut:1},relics:a.emptySave()});
 const rarityNames=['common','uncommon','rare','epic','legendary','mythic'];
 const expected={
  spoon:{sprinklePoints:[5,8,12,17,23,30]},fork:{sprinkleGrowth:[5,8,12,17,23,30]},chili:{speed:[3,5,7,10,12,15]},dish:{diamonds:[5,10,15,25,35,50]},
- badge:{speed:[1,2,3,4,5,6],sprinkleGrowth:[2,4,6,8,12,15],sprinklePoints:[2,4,6,8,12,15]},
+ badge:{speed:[1,3,4,6,8,10],sprinkleGrowth:[2,5,8,10,14,17],sprinklePoints:[2,5,8,10,14,17]},
  tooth:{rivalGrowth:[8,13,20,28,38,50]},magnet:{pickupRange:[4,6,9,12,16,20]},clover:{luck:[10,20,35,50,75,100]},
 };
 test('all 61 unique relic definitions include the 48 standard pack relics with exact stats',()=>{
@@ -111,12 +111,12 @@ test('all eight families apply only their named sources in real sprinkle and riv
 });
 test('food and potion calculations receive each percentage modifier exactly once',()=>{
  const g=game('mythic:badge');for(const id of ['speed','growth','points'])g.save.activePotions[id]={endsAt:999999,stacks:1};
- const f=g.state.player;near(g.moveSpeed(f),f.tier.speed*.5*1.25*1.06);sprinkle(g,'small');near(f.size,10+100*f.tier.growth*1.25*1.15);near(g.state.points*g.foodGainFactor(),100*1.15*((1+f.tier.multiplier)/2)*1.25);
+ const f=g.state.player;near(g.moveSpeed(f),f.tier.speed*.5*1.25*1.10);sprinkle(g,'small');near(f.size,10+100*f.tier.growth*1.25*1.17);near(g.state.points*g.foodGainFactor(),100*1.17*((1+f.tier.multiplier)/2)*1.25);
 });
 test('Double Foods duplicates all foods earned from a large eat',()=>{
  const g=game('secret:chopsticks');g.gameWindow.GameWeather={current:()=> 'double-foods',event:()=>({type:'double-foods',startsAt:0,endsAt:180000})};const f=g.state.player;f.size=2e8;
- const prey=g.createFood(g.tierByName.Peanut,100,100,true);prey.size=1e8;assert.ok(g.tryEatFood(f,prey,[prey],0));assert.equal(g.state.foodsEarned,46);assert.equal(g.bankPendingFoods().length,92);
- const s=game('secret:chopsticks');sprinkle(s);near(s.state.points,100);const small=s.createFood(s.tierByName.Peanut,100,100,true);small.size=100;s.state.player.size=1000;assert.ok(s.tryEatFood(s.state.player,small,[small],0));near(s.state.points,200);
+ const prey=g.createFood(g.tierByName.Peanut,100,100,true);prey.size=1e8;assert.ok(g.tryEatFood(f,prey,[prey],0));assert.equal(g.state.foodsEarned,69);assert.equal(g.bankPendingFoods().length,138);
+ const s=game('secret:chopsticks');sprinkle(s);near(s.state.points,100);const small=s.createFood(s.tierByName.Peanut,100,100,true);small.size=100;s.state.player.size=1000;assert.ok(s.tryEatFood(s.state.player,small,[small],0));near(s.state.points,250);
 });
 test('Diamond Dish rounds the weather-inclusive bonus once on death and preserves relic ownership',()=>{
  const g=game('mythic:dish');g.state.foodsEarned=3;g.state.foodWeather=['triple-diamonds','triple-diamonds','triple-diamonds'];g.state.foodWeatherEvents=Array(3).fill({type:'triple-diamonds',startsAt:0,endsAt:180000});g.state.player=null;g.endRun(true);
@@ -128,19 +128,19 @@ test('run relic stays locked across food changes, attempted equips and guest inp
  g.state.player.tier=g.tierByName.Cookie;g.refreshPlayerRelics();assert.equal(g.state.player.relicKey,'rare:spoon');near(g.state.player.relicEffects.sprinklePoints,1.12);
  const remote=g.createFood(g.tierByName.Peanut,100,100);remote.netId='guest';remote.zone='lobby';g.net.humans.set('guest',remote);g.onGuestInput({id:'guest',relic:'rare:fork'});remote.zone='arena';g.onGuestInput({id:'guest',relic:'mythic:chili'});assert.equal(remote.relicKey,'rare:fork');near(remote.relicEffects.sprinkleGrowth,1.12);
 });
-test('host applies Spoon to sprinkles and forwards prey size for unboosted guest eat points',()=>{
+test('host applies source-specific growth and forwards prey size for the guest rival-points bonus',()=>{
  const g=game();g.net.role='host';const remote=g.createFood(g.tierByName.Peanut,100,100);remote.netId='guest';remote.zone='lobby';g.net.humans.set('guest',remote);g.onGuestInput({id:'guest',relic:'mythic:spoon',growth:1.25,speed:1.25});
  const s={x:100,y:100,type:{points:100,key:'xs',radius:1,color:'#fff'}};g.state.sprinkles=[s];g.eatSprinkle(remote,s,0);near(g.sent.at(-1).pts,130);near(remote.size,10+100*remote.tier.growth*1.25);
  remote.zone='lobby';g.onGuestInput({id:'guest',relic:'secret:chopsticks',growth:1,speed:1});remote.zone='arena';remote.size=1000;const prey=g.createFood(g.tierByName.Peanut,100,100,true);prey.size=100;assert.ok(g.tryEatFood(remote,prey,[prey],0));const event = g.sent.at(-1);
  assert.equal(event.preySize,100);assert.equal(event.pts,undefined);
- near(remote.size,1000+100*remote.tier.growth*1.8);
+ near(remote.size,1000+100*remote.tier.growth*2);
  const guest=game('secret:chopsticks');guest.net.role='guest';guest.net.id='guest';
  guest.state.player.tier=guest.tierByName.Cheese;guest.save.activePotions.points={endsAt:999999,stacks:1};
  guest.onNetMessage({...event,pts:9999});
- near(guest.state.points,100);near(guest.foodMeterPoints(),100);
+ near(guest.state.points,150);near(guest.foodMeterPoints(),150);
  guest.onNetMessage({...event,preySize:20_000});
- near(guest.state.points,11_100);near(guest.foodMeterPoints(),11_100);
- assert.equal(guest.state.foodsEarned,11);
+ near(guest.state.points,16_650);near(guest.foodMeterPoints(),16_650);
+ assert.equal(guest.state.foodsEarned,16);
 });
 test('tutorial finish unlocks the gift once, skipping does not, and replay does not renew a claim',()=>{
  const skipped=ctx.boot(undefined,true);skipped.setTutorialStep('done');assert.equal(skipped.save.relics.tutorialGiftEligible,false);
@@ -176,7 +176,7 @@ test('combined ownership and the upgraded equipped relic persist across reloads'
  const reloaded=a.normalize(plain(save.relics));assert.equal(reloaded.items['mythic:fork'],1);assert.equal(reloaded.items['legendary:fork']||0,0);assert.equal(reloaded.equipped,'mythic:fork');assert.equal(reloaded.tutorialGiftClaimed,true);
 });
 
-const secretStats={dragon:{speed:30,sprinkleGrowth:25},hat:{speed:20,sprinklePoints:25},chopsticks:{rivalGrowth:80},truffle:{diamonds:100},forbidden:{luck:200}};
+const secretStats={dragon:{speed:50,sprinkleGrowth:30},hat:{speed:25,sprinklePoints:30,sprinkleGrowth:30},chopsticks:{rivalGrowth:100,rivalPoints:50},truffle:{diamonds:100},forbidden:{luck:200}};
 test('all five Secret relics have exact stats, equal conditional odds, unique art and no upgrades',()=>{
  const a=api(),secrets=a.relics.filter(row=>row.rarity==='secret');assert.equal(secrets.length,5);
  for(const relic of secrets){assert.deepEqual(plain(relic.stats),secretStats[relic.family]);assert.equal(a.nextRelic(relic.key),null);assert.ok(a.artHtml(relic.family).includes(`#${relic.family}`));}
@@ -193,7 +193,7 @@ test('Secret effects follow real source-specific growth, speed, eat rewards and 
   sprinkle(g);near(f.size,10+100*f.tier.growth*e.sprinkleGrowth);near(g.state.points,100*e.sprinklePoints);
   const reloaded=g.relics.normalize(plain(g.save.relics));assert.equal(reloaded.equipped,`secret:${family}`);assert.equal(reloaded.items[`secret:${family}`],1);
  }
- const g=game('secret:chopsticks');g.state.player.size=2e8;const prey=g.createFood(g.tierByName.Peanut,100,100,true);prey.size=1e8;assert.ok(g.tryEatFood(g.state.player,prey,[prey],0));assert.equal(g.state.foodsEarned,46);
+ const g=game('secret:chopsticks');g.state.player.size=2e8;const prey=g.createFood(g.tierByName.Peanut,100,100,true);prey.size=1e8;assert.ok(g.tryEatFood(g.state.player,prey,[prey],0));assert.equal(g.state.foodsEarned,69);
  const t=game('secret:truffle');t.state.foodsEarned=3;t.state.foodWeather=['triple-diamonds','triple-diamonds','triple-diamonds'];t.state.foodWeatherEvents=Array(3).fill({type:'triple-diamonds',startsAt:0,endsAt:180000});t.state.player=null;t.endRun(true);assert.equal(t.save.diamonds,18);t.endRun(true);assert.equal(t.save.diamonds,18);
 });
 
@@ -219,11 +219,11 @@ test('a failed roll in the last pack leaves all diamonds and relics unchanged',(
  const a=api(),save=saveFor(a),before=JSON.stringify(save);let calls=0;assert.throws(()=>a.buyPacks(save,'common',3,false,()=>++calls===18?NaN:0));assert.equal(calls,18);assert.equal(JSON.stringify(save),before);
 });
 
-test('Godly derives 1.5 times every Mythic bonus, preserves penalties and is combine-only',()=>{
+test('Godly uses exact Chef badge bonuses, derives other Mythic bonuses and remains combine-only',()=>{
  const a=api();assert.equal(a.relics.filter(row=>row.rarity==='godly').length,8);
  for(const [family,stats]of Object.entries(expected)){
   const relic=a.getRelic(`godly:${family}`);
-  assert.deepEqual(plain(relic.stats),Object.fromEntries(Object.entries(stats).map(([stat,values])=>[stat,values[5]>0?values[5]*1.5:values[5]])));
+  assert.deepEqual(plain(relic.stats),family==='badge'?{speed:15,sprinkleGrowth:25,sprinklePoints:25}:Object.fromEntries(Object.entries(stats).map(([stat,values])=>[stat,values[5]>0?values[5]*1.5:values[5]])));
   assert.equal(a.nextRelic(relic.key),null);assert.ok(!a.describe(relic.key).includes('undefined'));
  }
  assert.equal(a.packs.some(pack=>pack.id==='godly'||pack.odds.some(row=>row.rarity==='godly')),false);
@@ -244,7 +244,7 @@ test('five matching Mythics combine once into Godly, auto-equip, and survive the
 test('Godly source-specific bonuses, diamond rounding and eat rewards apply in real gameplay',()=>{
  for(const [family,stats]of Object.entries(expected)){
   const g=game(`godly:${family}`),f=g.state.player;
-  const pct=stat=>{const v=stats[stat]?.[5]||0;return v>0?v*1.5:v;};
+  const pct=stat=>{if(family==='badge')return {speed:15,sprinkleGrowth:25,sprinklePoints:25}[stat]||0;const v=stats[stat]?.[5]||0;return v>0?v*1.5:v;};
   const growth=1+pct('growth')/100;
   near(g.moveSpeed(f),f.tier.speed*.5*(1+pct('speed')/100));
   near(g.growthForEat(f),f.tier.growth*growth*(1+pct('rivalGrowth')/100));
@@ -355,7 +355,7 @@ test('eating points add up across brackets and continue past the named threshold
   assert.equal(eatPointsForSize(Infinity), 0);
 });
 
-test('eating gives unboosted score and meter points while growth and sprinkle boosts still apply', () => {
+test('rival-points bonuses apply once to score and food meter, independently of food and potion multipliers', () => {
   for (const key of ['common:tooth', 'godly:tooth', 'secret:chopsticks']) {
     const g = game(key);
     const player = g.state.player;
@@ -369,15 +369,16 @@ test('eating gives unboosted score and meter points while growth and sprinkle bo
     const expectedGrowth = 960 * g.growthForEat(player);
     assert.ok(g.tryEatFood(player,prey,[prey],0));
     near(player.size,20_000 + expectedGrowth);
-    assert.equal(g.state.points,960);
-    assert.equal(g.foodMeterPoints(),960);
-    assert.equal(g.state.foodsEarned,0);
-    assert.equal(g.elements.get('next-food').textContent,'960 / 1000');
+    const eatPoints=key==='secret:chopsticks'?1440:960;
+    assert.equal(g.state.points,eatPoints);
+    assert.equal(g.foodMeterPoints(),eatPoints);
+    assert.equal(g.state.foodsEarned,key==='secret:chopsticks'?1:0);
+    assert.equal(g.elements.get('next-food').textContent,`${eatPoints%1000} / 1000`);
     sprinkle(g,'small',100);
-    near(g.foodMeterPoints(),960 + 100 * g.foodGainFactor());
+    near(g.foodMeterPoints(),eatPoints + 100 * g.foodGainFactor());
     assert.equal(g.state.foodsEarned,1);
     g.endRun();
-    near(g.save.carryPoints,(960 + 100 * g.foodGainFactor()) % 1000);
+    near(g.save.carryPoints,(eatPoints + 100 * g.foodGainFactor()) % 1000);
   }
 });
 
