@@ -10,10 +10,10 @@ async function boot(){
   clearRect(){calls.length=0;this.clears=(this.clears||0)+1;},strokeText(){},fillText(text,x,y){calls.push({text,font:this.font,color:this.fillStyle,x,y});}};
   const canvas={width:0,height:0,getContext:()=>ctx};canvases.push(canvas);return canvas;}};
  const view={templates:new Map(),foods:new Map(),scene:new THREE.Scene(),requestModel(){}};
- const c={document,view,Math,FOOD_MODEL_SCALE:2.15,RING_MAJOR:.73,RING_TUBE:.02,modelFileFor:()=> 'food.glb',ringColor:()=> '#fff',paintFood(){},syncFoodSparkles(){},worldX:x=>x,worldZ:y=>y};
+ const state={player:null};const c={document,view,state,arcadeUsername:"ArcadePlayer",Math,FOOD_MODEL_SCALE:2.15,RING_MAJOR:.73,RING_TUBE:.02,modelFileFor:()=> 'food.glb',ringColor:()=> '#fff',paintFood(){},syncFoodSparkles(){},worldX:x=>x,worldZ:y=>y};
  const rarities=source.match(/  const RARITIES = \[[\s\S]*?\n  \];/)[0];
  vm.runInNewContext(rarities+'\nconst rarityById=Object.fromEntries(RARITIES.map(r=>[r.id,r]));\n'+['foodLabelColor','formatCount','makeLabelSprite','writeLabel','syncFood'].map(declaration).join('\n')+'\nglobalThis.api={makeLabelSprite,writeLabel,syncFood};',c);
- return {THREE,canvases,view,...c.api};
+ return {THREE,canvases,view,state,...c.api};
 }
 function food(name='Popcorn',extra={}){return {id:'one',tier:{name,color:'#fff'},x:0,y:0,drawRadius:()=>17,displaySize:()=>12345,...extra};}
 test('full-size food names and size numbers use the same enlarged font and sit entirely above the food',async()=>{
@@ -83,4 +83,10 @@ test('Magnet scales the visible pickup ring without scaling the food model',asyn
  const entry=g.view.foods.get(f.id),base=17*2.15;
  assert.ok(Math.abs(entry.ring.scale.x-base*1.3)<1e-9);assert.ok(Math.abs(entry.holder.scale.x-base)<1e-9);
  f.relicEffects={pickupRange:1};g.syncFood(g.THREE,f,1);assert.ok(Math.abs(entry.ring.scale.x-base)<1e-9);
+});
+
+test('the account username labels the local food with a larger caption',async()=>{
+ const g=await boot(),f=food('Peanut',{netName:'Old name',drawRadius:()=>120});g.state.player=f;g.syncFood(g.THREE,f,0);
+ const label=g.view.foods.get(f.id).label,calls=label.userData.canvas.getContext('2d').calls;
+ assert.equal(calls[0].text,'ArcadePlayer');assert.equal(label.userData.canvas.height,174);
 });

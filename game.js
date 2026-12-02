@@ -80,6 +80,8 @@
   const multiSetupEl = document.getElementById("multi-setup");
   const multiRoomEl = document.getElementById("multi-room");
   const multiNameEl = document.getElementById("multi-name");
+  const arcadeUsername=String(window.FOOD_ARCADE_PROFILE?.username||" ").trim().slice(0,20);
+  if(arcadeUsername){multiNameEl.value=arcadeUsername;multiNameEl.readOnly=true;}
   const multiCodeEl = document.getElementById("multi-code");
   const multiCreateBtn = document.getElementById("multi-create");
   const multiJoinBtn = document.getElementById("multi-join");
@@ -2035,11 +2037,11 @@
     return sprite;
   }
 
-  function writeLabel(sprite, text, { worldLineHeight = 26, caption = "", lineColors = [] } = {}) {
+  function writeLabel(sprite, text, { worldLineHeight = 26, caption = "", lineColors = [], captionScale = 0.55 } = {}) {
     const canvas2d = sprite.userData.canvas;
     const lines = String(text).split("\n");
     const lineHeight = 64;
-    const captionHeight = caption ? 36 : 0;
+    const captionHeight = caption ? Math.round(64 * captionScale + 1) : 0;
     canvas2d.height = lines.length * lineHeight + captionHeight;
     const ctx2d = canvas2d.getContext("2d");
     const pad = 28;
@@ -2055,7 +2057,7 @@
       if (textWidth + pad * 2 <= maxWidth || fontSize <= 4) break;
       fontSize = Math.max(4, Math.floor((fontSize * (maxWidth - pad * 2)) / Math.max(1, textWidth)));
     }
-    const captionFont = `700 ${Math.round(fontSize * 0.55)}px Fredoka, Nunito, sans-serif`;
+    const captionFont = `700 ${Math.round(fontSize * captionScale)}px Fredoka, Nunito, sans-serif`;
     if (caption) {
       ctx2d.font = captionFont;
       textWidth = Math.max(textWidth, Math.ceil(ctx2d.measureText(caption).width));
@@ -2069,7 +2071,7 @@
     ctx2d.fillStyle = "#fff6ea";
     if (caption) {
       ctx2d.font = captionFont;
-      ctx2d.lineWidth = Math.max(2, fontSize * 0.55 / 5);
+      ctx2d.lineWidth = Math.max(2, fontSize * captionScale / 5);
       ctx2d.strokeText(caption, maxWidth / 2, captionHeight / 2);
       ctx2d.fillText(caption, maxWidth / 2, captionHeight / 2);
     }
@@ -2528,9 +2530,10 @@
     entry.label.position.y = scale + 16;
     const labelText = `${food.tier.name}\n${formatCount(food.displaySize())}`;
     const nameColor = foodLabelColor(food.tier);
-    const sizeText = `${nameColor}\n${food.netName || ""}\n${labelText}`;
+    const displayName=food===state.player?arcadeUsername:food.netName||"";
+    const sizeText = `${nameColor}\n${displayName}\n${labelText}`;
     if (entry.sizeText !== sizeText) {
-      writeLabel(entry.label, labelText, {worldLineHeight: 64, caption: food.netName || "", lineColors: [nameColor, "#ffffff"]});
+      writeLabel(entry.label, labelText, {worldLineHeight: 64, caption: displayName, captionScale:food===state.player?0.7:0.55, lineColors: [nameColor, "#ffffff"]});
       entry.sizeText = sizeText;
     }
     // Give small foods readable labels while growing smoothly to full text size.
@@ -4964,7 +4967,7 @@
   }
 
   function playerNetName() {
-    const name = (multiNameEl.value || "Player").trim().slice(0, 12);
+    const name = (arcadeUsername || multiNameEl.value || "Player").trim().slice(0, 20);
     return name || "Player";
   }
 
@@ -5670,7 +5673,7 @@
       return;
     }
     if (!pending || !pending.action) return;
-    multiNameEl.value = pending.name || "";
+    multiNameEl.value = arcadeUsername || pending.name || "";
     multiCodeEl.value = pending.code || "";
     openMulti();
     if (pending.action === "create") createRoom(playerNetName());
