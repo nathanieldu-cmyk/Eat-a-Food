@@ -33,7 +33,7 @@ test('first-time tutorial follows actual play and menu actions through the exact
  g.tick();assert.equal(g.state.step,'equip','owning the best food must not skip the equip action');
  g.state.equipRevision++;until(g,'close-inventory');g.close('inventory-modal');until(g,'shop');
  g.open('shop-modal');until(g,'bento');assert.match(g.node('.tutorial-copy').textContent,/3 foods and \+5% luck/);
- g.next();until(g,'potions');assert.match(g.node('.tutorial-copy').textContent,/500 diamonds/);
+ g.next();until(g,'potions');assert.match(g.node('.tutorial-copy').textContent,/1,000 diamonds/);
  g.next();until(g,'close-shop');g.close('shop-modal');until(g,'craft');g.open('craft-modal');until(g,'craft-info');
  assert.match(g.node('.tutorial-copy').textContent,/50 matching foods/);g.next();until(g,'close-craft');g.close('craft-modal');until(g,'multiplayer');
  g.open('multi-modal');until(g,'multiplayer-info');assert.match(g.node('.tutorial-copy').textContent,/Create a room/);

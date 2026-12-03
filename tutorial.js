@@ -41,7 +41,7 @@
     'close-inventory': {title: 'Back to the game', text: 'Your best food is equipped. Close Inventory.', target: '#inv-close'},
     shop: {title: 'Visit the shop', text: 'Open Shop to learn about Bento Boxes and potions.', target: '#shop-btn', overlayTarget: '#overlay-shop-btn'},
     bento: {title: 'Bento Boxes', text: 'Earn boxes from runs or buy them with diamonds. Unlock one at a time, then open it for 3 foods and +5% luck forever. You can hold 5 boxes.', target: '#bento-slot', next: 'potions'},
-    potions: {title: 'Scroll down to potions', text: 'Scroll down in the shop. Potions cost 500 diamonds and give a 10-minute boost to luck, speed, growth, or points. Buy one, then press Use.', target: '#shop-list', next: 'close-shop', requireVisible: true},
+    potions: {title: 'Scroll down to potions', text: 'Scroll down in the shop. Bento, Triple Diamonds, and Double Foods potions cost 1,000 diamonds and last 3 minutes. Personal weather potions are here too. Buy one, then press Use.', target: '#shop-list', next: 'close-shop', requireVisible: true},
     'close-shop': {title: 'Leave the shop', text: 'Close Shop. Next, let’s see crafting.', target: '#shop-close'},
     craft: {title: 'Open crafting', text: 'Open Craft to see how food upgrades work.', target: '#craft-btn', overlayTarget: '#overlay-craft-btn'},
     'craft-info': {title: 'Upgrade your foods', text: 'Combine 50 matching foods for 1 Golden. Combine 50 matching Goldens for 1 Rainbow, then 50 matching Rainbows for 1 Shadow. Each upgrade makes your food stronger.', target: '#craft-list', next: 'close-craft'},

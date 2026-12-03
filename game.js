@@ -379,34 +379,15 @@
     return `<span class="food-icon${variant ? ` food-icon-${variant}` : ""}" aria-hidden="true"><span class="food-icon-emoji">${tier.emoji}</span>${sparkles}</span>`;
   }
 
-  const POTION_COST = 500;
-  const POTION_DURATION_MS = 10 * 60 * 1000;
-  const LUCK_POTION_MAX_STACKS = 5;
+  const POTION_COST = 1000;
+  const POTION_DURATION_MS = 3 * 60 * 1000;
   const POTIONS = [
-    {
-      id: "luck",
-      name: "Luck Potion",
-      emoji: "🍀",
-      detail: "+50% luck for 10 minutes. Strength stacks up to ×5. Time stacks forever",
-    },
-    {
-      id: "speed",
-      name: "Speed Potion",
-      emoji: "⚡",
-      detail: "+25% speed for 10 minutes. Time stacks forever; strength does not",
-    },
-    {
-      id: "growth",
-      name: "Growth Potion",
-      emoji: "🌱",
-      detail: "+25% growth for 10 minutes. Time stacks forever; strength does not",
-    },
-    {
-      id: "points",
-      name: "Points Potion",
-      emoji: "✨",
-      detail: "+25% points for 10 minutes. Time stacks forever; strength does not",
-    },
+    {id:"bento", name:"Bento Potion", emoji:"🍱", cost:1000, detail:"New Bento Boxes open instantly for 3 minutes"},
+    {id:"triple-diamonds", name:"Triple Diamonds Potion", emoji:"💎", cost:1000, detail:"3× diamonds from run foods earned while active for 3 minutes"},
+    {id:"double-foods", name:"Double Foods Potion", emoji:"🍽", cost:1000, detail:"Two independent food rolls per run food earned while active for 3 minutes"},
+    {id:"gold", name:"Gold Weather Potion", emoji:"🌟", cost:1000, detail:"Personal Gold weather for 3 minutes"},
+    {id:"rainbow", name:"Rainbow Weather Potion", emoji:"🌈", cost:2500, detail:"Personal Rainbow weather for 3 minutes"},
+    {id:"shadow", name:"Shadow Weather Potion", emoji:"🌑", cost:5000, detail:"Personal Shadow weather for 3 minutes"},
   ];
 
   const BENTO_COST = 1000;
@@ -446,11 +427,11 @@
   }
 
   function emptyPotions() {
-    return { luck: 0, speed: 0, growth: 0, points: 0 };
+    return Object.fromEntries(POTIONS.map(potion => [potion.id, 0]));
   }
 
   function starterPotions() {
-    return { luck: 1, speed: 1, growth: 1, points: 1 };
+    return {...emptyPotions(), bento:1, "triple-diamonds":1, "double-foods":1};
   }
 
   function emptyPotionEffect() {
@@ -458,12 +439,7 @@
   }
 
   function emptyActivePotions() {
-    return {
-      luck: emptyPotionEffect(),
-      speed: emptyPotionEffect(),
-      growth: emptyPotionEffect(),
-      points: emptyPotionEffect(),
-    };
+    return Object.fromEntries(POTIONS.map(potion => [potion.id, emptyPotionEffect()]));
   }
 
   function formatRemaining(ms) {
@@ -566,6 +542,7 @@
         foodWeather: pending.foodWeather,
         relicKey: window.GameRelics.parseKey(pending.relicKey) ? pending.relicKey : null,
         bentoFrenzy: pending.bentoFrenzy === true,
+        foodPotionEffects: pending.foodWeather.map((_,i) => foodPotionEffects(pending.foodPotionEffects?.[i])),
       };
     }
     next.diamonds = Math.max(0, Math.floor(Number(parsed.diamonds) || 0));
@@ -593,7 +570,7 @@
       if (count > 0 && tierByName[name]) next.discovered[name] = true;
     }
     const migrated = retiredFlagsMissing || fromVersion < SAVE_VERSION || hadReady ||
-      renamed || bentoOverflow || parsed.relics?.schema !== window.GameRelics.config.schema;
+      renamed || bentoOverflow || Object.keys(parsed.potions || {}).some(id => !POTIONS.some(potion => potion.id === id)) || Object.keys(parsed.activePotions || {}).some(id => !POTIONS.some(potion => potion.id === id)) || parsed.relics?.schema !== window.GameRelics.config.schema;
     return {data: next, migrated};
   }
 
@@ -656,79 +633,54 @@
 
   function normalizePotionEffect(raw, id, now = Date.now()) {
     const effect = emptyPotionEffect();
+    if (!POTIONS.some(potion => potion.id === id)) return effect;
     if (Array.isArray(raw)) {
-      const live = raw
-        .map((time) => Number(time))
-        .filter((time) => Number.isFinite(time) && time > now);
-      if (!live.length) return effect;
-      // Old saves stored one expiry per drink. Fold remaining time together.
-      effect.endsAt = now + live.reduce((sum, time) => sum + (time - now), 0);
-      effect.stacks =
-        id === "luck" ? Math.min(LUCK_POTION_MAX_STACKS, live.length) : 1;
-      return effect;
+      const live = raw.map(Number).filter(time => Number.isFinite(time) && time > now);
+      if (live.length) { effect.endsAt = now + live.reduce((sum,time) => sum + time-now,0); effect.stacks = 1; }
+    } else if (raw && typeof raw === "object" && Number.isFinite(Number(raw.endsAt)) && Number(raw.endsAt) > now && Number(raw.stacks) > 0) {
+      effect.endsAt = Number(raw.endsAt); effect.stacks = 1;
     }
-    if (raw && typeof raw === "object") {
-      effect.endsAt = Math.max(0, Number(raw.endsAt) || 0);
-      effect.stacks = Math.max(0, Math.floor(Number(raw.stacks) || 0));
-    }
-    if (effect.endsAt <= now) {
-      effect.endsAt = 0;
-      effect.stacks = 0;
-      return effect;
-    }
-    if (id === "luck") effect.stacks = Math.min(LUCK_POTION_MAX_STACKS, effect.stacks);
-    else effect.stacks = effect.stacks > 0 ? 1 : 0;
     return effect;
   }
 
   function readActivePotions(raw, readyRaw) {
-    const active = emptyActivePotions();
-    const now = Date.now();
-    if (raw && typeof raw === "object") {
-      for (const key of Object.keys(active)) {
-        active[key] = normalizePotionEffect(raw[key], key, now);
-      }
-    }
+    const active = emptyActivePotions(), now = Date.now();
     const ready = readPotionBag(readyRaw);
-    for (const key of Object.keys(active)) {
-      for (let i = 0; i < ready[key]; i++) applyPotionDrink(active[key], key, now);
+    for (const id of Object.keys(active)) {
+      active[id] = normalizePotionEffect(raw?.[id], id, now);
+      for (let i=0; i<ready[id]; i++) applyPotionDrink(active[id], id, now);
     }
     return active;
   }
 
   function applyPotionDrink(effect, id, now = Date.now()) {
-    const live = effect.endsAt > now;
-    const base = live ? effect.endsAt : now;
-    effect.endsAt = base + POTION_DURATION_MS;
-    if (id === "luck") {
-      effect.stacks = Math.min(LUCK_POTION_MAX_STACKS, (live ? effect.stacks : 0) + 1);
-    } else {
-      effect.stacks = 1;
-    }
+    if (!POTIONS.some(potion => potion.id === id)) return emptyPotionEffect();
+    effect.endsAt = Math.max(now,effect.endsAt || 0) + POTION_DURATION_MS;
+    effect.stacks = 1;
     return effect;
   }
 
   function potionEffect(id) {
+    if (!POTIONS.some(potion => potion.id === id)) return emptyPotionEffect();
     const effect = save.activePotions[id] || emptyPotionEffect();
-    const now = Date.now();
-    if (effect.endsAt <= now) {
-      if (effect.endsAt || effect.stacks) {
-        effect.endsAt = 0;
-        effect.stacks = 0;
-        save.activePotions[id] = effect;
-      }
-      return effect;
-    }
-    if (id === "luck") effect.stacks = Math.min(LUCK_POTION_MAX_STACKS, effect.stacks);
-    else effect.stacks = 1;
+    if (effect.endsAt <= Date.now()) { effect.endsAt=0; effect.stacks=0; }
+    else effect.stacks=1;
     return effect;
   }
 
   function boostStacks(id) {
     const effect = potionEffect(id);
-    if (effect.endsAt <= Date.now()) return 0;
-    if (id === "luck") return Math.min(LUCK_POTION_MAX_STACKS, effect.stacks);
-    return effect.stacks > 0 ? 1 : 0;
+    return effect.endsAt > Date.now() && effect.stacks > 0 ? 1 : 0;
+  }
+
+  function foodPotionEffects(raw) {
+    return {doubleFoods:raw?.doubleFoods===true,tripleDiamonds:raw?.tripleDiamonds===true,
+      weatherTypes:[...new Set(Array.isArray(raw?.weatherTypes)?raw.weatherTypes.filter(type=>["gold","rainbow","shadow"].includes(type)):[])]};
+  }
+
+  function currentFoodPotions() {
+    return {doubleFoods:!!boostStacks("double-foods"),tripleDiamonds:!!boostStacks("triple-diamonds"),
+      weatherTypes:["gold","rainbow","shadow"].filter(type=>boostStacks(type))};
   }
 
   function readSaveData() {
@@ -862,6 +814,9 @@
     foodsEarned: 0,
     foodWeather: [],
     foodWeatherEvents: [],
+    foodPotionEffects: [],
+    autoOpenedBentoFoods: [],
+    autoOpenedBentoCount: 0,
     runRelicKey: null,
     player: null,
     rivals: [],
@@ -971,7 +926,7 @@
   }
 
   function totalLuckBonus(typeCount = ownedTypeCount(), relicKey = state.running ? state.runRelicKey : null) {
-    return permanentLuckBonus(typeCount) + boostStacks("luck") * LUCK_STEP + window.GameRelics.effectsForKey(relicKey).luck / 100;
+    return permanentLuckBonus(typeCount) + window.GameRelics.effectsForKey(relicKey).luck / 100;
   }
 
   function displayedLuckPct(typeCount = ownedTypeCount()) {
@@ -1385,7 +1340,7 @@
   }
 
   function eligibleRunEvent(event, now = Date.now()) {
-    return event && event.type !== "clear" && Number.isFinite(state.runStartedAtEpoch) &&
+    return event && ["gold","rainbow","shadow"].includes(event.type) && Number.isFinite(state.runStartedAtEpoch) &&
       Number.isFinite(event.startsAt) && Number.isFinite(event.endsAt) &&
       event.endsAt > event.startsAt && state.runStartedAtEpoch >= event.startsAt &&
       state.runStartedAtEpoch < event.endsAt && now >= state.runStartedAtEpoch &&
@@ -1398,6 +1353,7 @@
     const event = window.GameWeather?.event?.();
     const eligible = eligibleRunEvent(event, now) && now < event.endsAt;
     state.foodWeatherEvents[state.foodsEarned] = eligible ? {...event} : null;
+    state.foodPotionEffects[state.foodsEarned] = currentFoodPotions();
     state.foodWeather[state.foodsEarned++] = eligible ? event.type : "clear";
     updateHud();
   }
@@ -1415,9 +1371,12 @@
   function bankPendingFoods({persist = true} = {}) {
     const gained = [];
     for (let i = 0; i < state.foodsEarned; i++) {
-      const rolls = state.foodWeather[i] === "double-foods" ? 2 : 1;
+      const effects = foodPotionEffects(state.foodPotionEffects[i]);
+      const rolls = effects.doubleFoods || state.foodWeather[i] === "double-foods" ? 2 : 1;
+      const weatherTypes = [...new Set([state.foodWeather[i], ...effects.weatherTypes])];
       for (let roll = 0; roll < rolls; roll++) {
-        const food = applyFoodWeather(pullFood(save.firstRunRewardClaimed ? null : "Peanut", state.runRelicKey), state.foodWeather[i]);
+        let food = pullFood(save.firstRunRewardClaimed ? null : "Peanut", state.runRelicKey);
+        for (const type of ["shadow","rainbow","gold"]) if (weatherTypes.includes(type)) food = applyFoodWeather(food,type);
         save.firstRunRewardClaimed = true;
         gained.push(food.name);
         save.inventory[food.name] = (save.inventory[food.name] || 0) + 1;
@@ -1595,7 +1554,7 @@
   // e.g. mult 2 → 1.5x foods, mult 13 → 7x foods.
   function foodGainFactor(tier = state.player?.tier || equippedTier()) {
     const mult = tier.multiplier;
-    return ((1 + mult) / 2) * Math.pow(1.25, boostStacks("points"));
+    return (1 + mult) / 2;
   }
 
   function foodMeterPoints() {
@@ -1662,7 +1621,7 @@
 
   function eatSprinkle(food, sprinkle, index) {
     const pts = sprinkle.type.points;
-    const growthBoost = food === state.player ? Math.pow(1.25, boostStacks("growth")) : food.growthBoost || 1;
+    const growthBoost = food.isRival ? food.growthBoost || 1 : 1;
     const gain = pts * food.tier.growth * growthBoost * (food.relicEffects?.sprinkleGrowth || 1);
     const points = pts * (food.relicEffects?.sprinklePoints || 1) * (sprinkle.type.key === "xs" ? food.relicEffects?.xsPoints || 1 : 1);
     food.size += gain;
@@ -1680,7 +1639,7 @@
 
   // Same size gain a player gets from eating a food: prey size × own growth.
   function growthForEat(eater) {
-    const boost = eater === state.player ? Math.pow(1.25, boostStacks("growth")) : eater.growthBoost || 1;
+    const boost = eater.isRival ? eater.growthBoost || 1 : 1;
     return eater.tier.growth * boost * (eater.relicEffects?.rivalGrowth || 1);
   }
 
@@ -1800,7 +1759,7 @@
   }
 
   function moveSpeed(food) {
-    const boost = food === state.player ? Math.pow(1.25, boostStacks("speed")) : food.speedBoost || 1;
+    const boost = food.isRival ? food.speedBoost || 1 : 1;
     const base = (food.tier.speed || 1) * SPEED_SCALE * boost * (food.relicEffects?.speed || 1);
     // Slow down with visible body growth, rather than the faster-growing score.
     // Twice the starting radius retains ~71% speed; large bodies retain at least half.
@@ -3286,7 +3245,6 @@
     const pill = tierStatsLabel(tier, true);
     const rarityClass = variantClass(tier);
     const luck = luckSnapshot();
-    const potionLuck = boostStacks("luck") * LUCK_STEP;
     const shownPct = displayedLuckPct();
     equippedLineEl.innerHTML = `
       <div>Equipped: <span class="${rarityClass}">${pill}</span></div>
@@ -3301,9 +3259,7 @@
       `+100% base, and +50% every 10 types (${luck.into}/${LUCK_EVERY} toward the next).` +
       (bentoLuck ? ` Plus +${bentoLuck}% forever from ${save.bento.opened} bento box${save.bento.opened === 1 ? "" : "es"}.` : "");
     const relicLuckTitle = relicLuck ? ` Plus +${relicLuck}% from ${window.GameRelics.getRelic(state.runRelicKey).name} for this run.` : "";
-    luckEl.title = potionLuck
-      ? `${luckTitle} Plus +${Math.round(potionLuck * 100)}% from a luck potion.${relicLuckTitle}`
-      : `${luckTitle}${relicLuckTitle} Luck makes rarer foods more likely.`;
+    luckEl.title = `${luckTitle}${relicLuckTitle} Luck makes rarer foods more likely.`;
   }
 
   function appendInventoryItem(tier, tileGrid) {
@@ -3580,8 +3536,8 @@
       const buyBtn = document.createElement("button");
       buyBtn.type = "button";
       buyBtn.className = "btn ghost small";
-      buyBtn.textContent = `Buy ${POTION_COST}`;
-      buyBtn.disabled = state.running || save.diamonds < POTION_COST;
+      buyBtn.textContent = `Buy ${potion.cost.toLocaleString()}`;
+      buyBtn.disabled = state.running || save.diamonds < potion.cost;
       buyBtn.addEventListener("click", () => buyPotion(potion.id));
       const useBtn = document.createElement("button");
       useBtn.type = "button";
@@ -3629,14 +3585,20 @@
   }
 
   function rollBentoType() {
-    const multiplier = window.GameWeather?.current() === "bento-frenzy" ? 2 : 1;
+    const multiplier = 1;
     const roll = Math.random();
     if (roll < multiplier / 25) return "gold";
     return roll < multiplier / 25 + multiplier / 500 ? "rainbow" : "normal";
   }
 
-  function storeBento(type) {
+  function storeBento(type, {instant=!!boostStacks("bento")} = {}) {
     advanceBento();
+    if (instant) {
+      const gained = grantBentoContents(type);
+      state.autoOpenedBentoFoods.push(...gained);
+      state.autoOpenedBentoCount += 1;
+      return "opened";
+    }
     const bento = save.bento;
     if (bentoInventoryCount() >= BENTO_MAX_BOXES) {
       // Prefer replacing a normal box; Rainbow can also upgrade Gold.
@@ -3749,7 +3711,7 @@
       ${[["rare", "epic"], ["legendary", "mythic"]].map(ids => `<p class="bento-odds">${ids.map(id => `<span class="rarity-${id}">${rarityById[id].label} ${Number(bentoRarityChances()[id].toFixed(2))}%</span>`).join(" · ")}</p>`).join("")}
     `;
     const actions = row.querySelector(".shop-actions");
-    const full = bentoInventoryCount() >= BENTO_MAX_BOXES;
+    const full = bentoInventoryCount() >= BENTO_MAX_BOXES && !boostStacks("bento");
     const buyBtn = document.createElement("button");
     buyBtn.type = "button";
     buyBtn.className = "btn ghost small";
@@ -3829,16 +3791,32 @@
     renderPotionStatus();
   }
 
+  function grantBentoContents(type) {
+    const gained = [];
+    for (let i=0; i<BENTO_FOODS; i++) {
+      const base=pullBentoFood();
+      const food=type==="rainbow"?shinyByBase[base.name]:type==="gold"?goldenByBase[base.name]:base;
+      gained.push(food.name);
+      save.inventory[food.name]=(save.inventory[food.name]||0)+1;
+      rememberFood(food.name);
+    }
+    save.bento.opened += 1;
+    return gained;
+  }
+
   function buyBento() {
-    if (state.running || save.diamonds < BENTO_COST || bentoInventoryCount() >= BENTO_MAX_BOXES) return;
-    if (!addBento()) return;
-    const type = save.bento.lockedTypes[save.bento.lockedTypes.length - 1];
+    const instant=!!boostStacks("bento");
+    if (state.running || save.diamonds < BENTO_COST || (!instant && bentoInventoryCount() >= BENTO_MAX_BOXES)) return;
+    const type=rollBentoType(),seenBefore=new Set(Object.keys(save.discovered||{}));
+    state.autoOpenedBentoFoods=[];state.autoOpenedBentoCount=0;
+    if (!storeBento(type,{instant})) return;
     save.diamonds -= BENTO_COST;
-    persistSave();
-    renderDiamonds();
-    renderShop();
-    renderPotionStatus();
-    if (type === "gold" || type === "rainbow") {
+    persistSave();renderDiamonds();renderShop();renderPotionStatus();renderEquippedUi();
+    if (instant) {
+      bentoResultsEl.innerHTML='<p class="bento-results-title">🍱 Bento Box opened instantly!</p>';
+      renderPullResults(state.autoOpenedBentoFoods,seenBefore,bentoResultsEl,{keep:true});
+      window.GameSfx?.play("bento");
+    } else if (type === "gold" || type === "rainbow") {
       bentoResultsEl.innerHTML = `<p class="bento-results-title">${type === "rainbow" ? "🌈 Your Bento Box turned rainbow!" : "🌟 Your Bento Box turned gold!"}</p>`;
       bentoResultsEl.classList.remove("hidden");
     }
@@ -3856,15 +3834,8 @@
     const gained = [];
     for (let box = 0; box < boxes; box++) {
       const type = save.bento.readyTypes.shift();
-      for (let i = 0; i < BENTO_FOODS; i++) {
-        const base = pullBentoFood();
-        const food = type === "rainbow" ? shinyByBase[base.name] : type === "gold" ? goldenByBase[base.name] : base;
-        gained.push(food.name);
-        save.inventory[food.name] = (save.inventory[food.name] || 0) + 1;
-        rememberFood(food.name);
-      }
+      gained.push(...grantBentoContents(type));
       save.bento.ready -= 1;
-      save.bento.opened += 1;
     }
     persistSave();
     renderShop();
@@ -3880,11 +3851,7 @@
   function potionTimerText(id) {
     const effect = potionEffect(id);
     if (effect.endsAt <= Date.now()) return "Not active.";
-    const power =
-      id === "luck"
-        ? ` · strength ×${boostStacks(id)}/${LUCK_POTION_MAX_STACKS}`
-        : "";
-    return `Active${power} · ${formatRemaining(effect.endsAt - Date.now())} left.`;
+    return `Active · ${formatRemaining(effect.endsAt - Date.now())} left.`;
   }
 
   function renderPotionStatus() {
@@ -3892,11 +3859,7 @@
     for (const potion of POTIONS) {
       const effect = potionEffect(potion.id);
       if (effect.endsAt <= Date.now()) continue;
-      const power =
-        potion.id === "luck" ? ` ×${boostStacks(potion.id)}` : "";
-      parts.push(
-        `${potion.emoji} ${potion.name}${power} · ${formatRemaining(effect.endsAt - Date.now())}`
-      );
+      parts.push(`${potion.emoji} ${potion.name} · ${formatRemaining(effect.endsAt - Date.now())}`);
     }
     const bentoChanged = advanceBento();
     if (bentoChanged) persistSave();
@@ -3919,8 +3882,9 @@
   }
 
   function buyPotion(id) {
-    if (state.running || save.diamonds < POTION_COST) return;
-    save.diamonds -= POTION_COST;
+    const potion=POTIONS.find(potion=>potion.id===id);
+    if (!potion || state.running || save.diamonds < potion.cost) return;
+    save.diamonds -= potion.cost;
     save.potions[id] = (save.potions[id] || 0) + 1;
     persistSave();
     renderDiamonds();
@@ -3928,7 +3892,7 @@
   }
 
   function usePotion(id) {
-    if (state.running || (save.potions[id] || 0) <= 0) return;
+    if (!POTIONS.some(potion=>potion.id===id) || state.running || (save.potions[id] || 0) <= 0) return;
     save.potions[id] -= 1;
     if (!save.activePotions[id] || Array.isArray(save.activePotions[id])) {
       save.activePotions[id] = emptyPotionEffect();
@@ -4378,6 +4342,7 @@
     state.onRelicPad = false;
     state.foodsEarned = 0;
     state.foodWeather = [];
+    state.foodPotionEffects = [];
     state.foodWeatherEvents = [];
     state.player = null;
     ensureWorld();
@@ -4446,12 +4411,8 @@
   }
 
   function runRewardWeather(endedAt = Date.now()) {
-    const bentoEvent = window.GameWeather?.event?.();
-    const bentoFrenzy = (bentoEvent?.type === "bento-frenzy" && eligibleRunEvent(bentoEvent, endedAt)) ||
-      state.foodWeather.some((type, i) => type === "bento-frenzy" && eligibleRunEvent(state.foodWeatherEvents[i], endedAt));
-    const foodWeather = state.foodWeather.map((type, i) =>
-      state.foodWeatherEvents[i]?.type === type && eligibleRunEvent(state.foodWeatherEvents[i], endedAt) ? type : "clear");
-    return {bentoFrenzy, foodWeather};
+    const foodWeather = state.foodWeather.map((type,i) => state.foodWeatherEvents[i]?.type === type && eligibleRunEvent(state.foodWeatherEvents[i],endedAt)?type:"clear");
+    return {bentoFrenzy:false,foodWeather,foodPotionEffects:Array.from({length:state.foodsEarned},(_,i)=>foodPotionEffects(state.foodPotionEffects[i]))};
   }
 
   function recoverInterruptedRun() {
@@ -4461,6 +4422,7 @@
     state.eatingPoints = 0;
     state.points = pending.points;
     state.foodWeather = pending.foodWeather;
+    state.foodPotionEffects = pending.foodWeather.map((_,i)=>foodPotionEffects(pending.foodPotionEffects?.[i]));
     state.foodsEarned = pending.foodWeather.length;
     state.runRelicKey = pending.relicKey;
     endRun(false, pending);
@@ -4471,8 +4433,11 @@
     resetTouchControls();
     if (!state.running) return;
     if (wipedOut) window.GameSfx?.play("death");
-    const {bentoFrenzy, foodWeather} = pending ?? runRewardWeather();
+    const {bentoFrenzy=false, foodWeather, foodPotionEffects:effects=[]} = pending ?? runRewardWeather();
     state.foodWeather = foodWeather;
+    state.foodPotionEffects = effects;
+    const instantBento=!!boostStacks("bento");
+    state.autoOpenedBentoFoods=[];state.autoOpenedBentoCount=0;
     state.running = false;
     state.runStartedAt = null;
     state.runStartedAtEpoch = null;
@@ -4494,7 +4459,7 @@
     for (const name of banked) rememberFood(name);
     renderPullResults(banked, seenBefore);
 
-    const baseDiamonds = earned + state.foodWeather.slice(0, earned).filter(type => type === "triple-diamonds").length * 2;
+    const baseDiamonds = earned + Array.from({length:earned},(_,i)=>state.foodWeather[i]==="triple-diamonds"||foodPotionEffects(state.foodPotionEffects[i]).tripleDiamonds).filter(Boolean).length*2;
     const diamondReward = window.GameRelics.bankDiamonds(save, baseDiamonds, state.runRelicKey);
     const diamondsEarned = diamondReward.total;
     if (earned > save.bestRun) {
@@ -4518,8 +4483,8 @@
     let goldBentos = 0;
     let rainbowBentos = 0;
     for (const type of bentoRewards) {
-      const result = storeBento(type);
-      if (result === "added") addedBentos += 1;
+      const result = storeBento(type,{instant:instantBento});
+      if (result === "added" || result === "opened") addedBentos += 1;
       if (result && type === "gold") goldBentos += 1;
       if (result && type === "rainbow") rainbowBentos += 1;
     }
@@ -4530,7 +4495,10 @@
     }
     const goldText = goldBentos ? ` 🌟 ${goldBentos} Bento Box${goldBentos === 1 ? "" : "es"} turned gold!` : "";
     const rainbowText = rainbowBentos ? ` 🌈 You earned ${rainbowBentos} Rainbow Bento Box${rainbowBentos === 1 ? "" : "es"}!` : "";
-    const bentoText = bentoCount
+    if (state.autoOpenedBentoFoods.length) renderPullResults([...banked,...state.autoOpenedBentoFoods],seenBefore);
+    const bentoText = state.autoOpenedBentoCount
+      ? ` 🍱 ${state.autoOpenedBentoCount} Bento Boxes opened instantly (+${state.autoOpenedBentoFoods.length} foods)!`
+      : bentoCount
       ? addedBentos < bentoCount
         ? ` 🍱 You earned ${normalBentoCount} normal bento box${normalBentoCount === 1 ? "" : "es"}, inventory is full.`
         : ` 🍱 You earned ${normalBentoCount} normal bento box${normalBentoCount === 1 ? "" : "es"}! Check the shop to unlock them.`
@@ -4874,8 +4842,8 @@
         yaw: view ? view.yaw : 0,
         food: equippedTier().name,
         foods: state.running ? state.foodsEarned : 0,
-        growth: Math.pow(1.25, boostStacks("growth")),
-        speed: Math.pow(1.25, boostStacks("speed")),
+        growth: 1,
+        speed: 1,
       });
       return;
     }
@@ -4943,8 +4911,8 @@
       food.relicKey = window.GameRelics.parseKey(msg.relic) ? msg.relic : null;
       food.relicEffects = window.GameRelics.effectsForKey(food.relicKey);
     }
-    food.growthBoost = Number(msg.growth) > 0 ? Number(msg.growth) : 1;
-    food.speedBoost = Number(msg.speed) > 0 ? Number(msg.speed) : 1;
+    food.growthBoost = 1;
+    food.speedBoost = 1;
     food.foods = Math.max(0, Number(msg.foods) || 0);
     food.wantFood = msg.food;
     if (food.zone === "lobby" && msg.food && tierByName[msg.food]) food.tier = tierByName[msg.food];
@@ -5094,6 +5062,7 @@
     restoreCarriedPoints();
     state.foodsEarned = 0;
     state.foodWeather = [];
+    state.foodPotionEffects = [];
     state.foodWeatherEvents = [];
     state.particles = [];
     overlay.classList.add("hidden");
@@ -6214,6 +6183,7 @@
     if (error) relicStatusEl.textContent = error;
   });
 
+  window.GameWeather?.setPersonalWeather?.(() => ["shadow","rainbow","gold"].find(type=>boostStacks(type)) || null);
   window.GameGiveaway = { claim: claimRainbowPepper, claimAccountDiamondGift };
   window.GameTutorialApi = {
     snapshot: () => ({step: save.tutorial.step, running: state.running, foods: state.foodsEarned,

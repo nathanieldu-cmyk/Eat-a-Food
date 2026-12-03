@@ -829,23 +829,11 @@ test('a backup can include points earned during a run', () => {
   assert.equal(restored.save.carryPoints, 350);
 });
 
-test('backing up a run preserves the live event eligibility rules', () => {
-  const source = boot();
-  const now = Date.now();
-  source.state.running = true;
-  source.state.points = 1350;
-  source.state.foodsEarned = 1;
-  source.state.foodWeather = ['triple-diamonds'];
-  source.state.foodWeatherEvents = [{type: 'triple-diamonds', startsAt: now - 1000, endsAt: now + 60_000}];
-
-  for (const [start, expectedDiamonds] of [[now - 2000, 1], [now - 500, 3]]) {
-    source.state.runStartedAtEpoch = start;
-    const restored = boot(source.readSaveCode(source.makeSaveCode()));
-    restored.recoverInterruptedRun();
-    assert.equal(restored.save.diamonds, expectedDiamonds);
-    assert.equal(restored.save.carryPoints, 350);
-    assert.equal(restored.save.pendingRun, undefined);
-  }
-  assert.deepEqual(source.state.foodWeather, ['triple-diamonds']);
-  assert.equal(source.save.diamonds, 0);
+test('backing up a run preserves earned potion benefits without applying retired weather', () => {
+  const source=boot();source.state.running=true;source.state.points=1350;source.state.foodsEarned=1;
+  source.state.foodWeather=['clear'];source.state.foodPotionEffects=[{tripleDiamonds:true,doubleFoods:true,weatherTypes:[]}];
+  const restored=boot(source.readSaveCode(source.makeSaveCode()));restored.recoverInterruptedRun();
+  assert.equal(restored.save.diamonds,3);assert.equal(restored.save.inventory.Peanut,3);
+  assert.equal(restored.save.carryPoints,350);assert.equal(restored.save.pendingRun,undefined);
+  assert.equal(source.save.diamonds,0);
 });

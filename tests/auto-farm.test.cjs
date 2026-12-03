@@ -71,7 +71,7 @@ test('host starts only the requesting guest and duplicate start requests cannot 
  const conn={peer:'one',on:(event,fn)=>{listeners[event]=fn;},send:msg=>sent.push(msg)};
  const context={net,GAME_VERSION:232,MAX_ROOM_PLAYERS:8,ensureNetHuman:()=>food,hostRoster:()=>[],shareRoster(){},
   enterArena(f){entered.push(f);f.zone='arena';f.run++;},sendToLobby(f){f.zone='lobby';},broadcastSnap:force=>snaps.push(force)};
- vm.runInNewContext(declaration('hostAccept')+'\nglobalThis.accept=hostAccept;',context);context.accept(conn);
+ vm.runInNewContext(declaration('limitPlayerName').split('  const arcadeUsername')[0]+'\n'+declaration('hostAccept')+'\nglobalThis.accept=hostAccept;',context);context.accept(conn);
  listeners.data({t:'farm-start'});assert.equal(entered.length,0,'unjoined connections cannot start');
  listeners.data({t:'join',v:232,name:'One'});listeners.data({t:'farm-start'});assert.equal(entered.length,1);assert.equal(entered[0],food);assert.equal(other.run,25);assert.equal(snaps.length,1);
  listeners.data({t:'farm-start'});assert.equal(entered.length,1);

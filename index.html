@@ -79,7 +79,7 @@
   </button>
       <canvas id="arena" width="720" height="720" aria-label="Game arena. On touchscreens, drag on the left to move and on the right to turn the camera."></canvas>
       <div id="weather-effects" class="weather-effects" data-weather="clear" aria-hidden="true"></div>
-      <div id="weather-status" class="weather-status" data-weather="clear" title="Every 15 minutes at :00, :15, :30 and :45: 25% Double Foods, 25% Triple Diamonds, 25% Bento Box Frenzy, 15% Gold, 10% Rainbow. Shadow weather is manual only. Double Foods grants twice as many independently rolled foods. Events last 3 minutes. Bento Box Frenzy doubles run box rewards and Gold/Rainbow Bento chances. Gold upgrade chances: Common 20%, Uncommon 15%, Rare 10%, Epic 7.5%, Legendary 5%, Mythic 2.5%. Rainbow upgrade chances: Common 15%, Uncommon 10%, Rare 7.5%, Epic 5%, Legendary 2.5%, Mythic 1%. Shadow upgrade chances: Common 5%, Uncommon 2.5%, Rare 2%, Epic 1%, Legendary 0.5%, Mythic 0.1%.">
+      <div id="weather-status" class="weather-status" data-weather="clear" title="Every 30 minutes at :00 and :30: 75% Gold weather, 25% Rainbow weather. Natural events last 5 minutes. Shop weather potions affect only you for 3 minutes. Gold upgrade chances: Common 20%, Uncommon 15%, Rare 10%, Epic 7.5%, Legendary 5%, Mythic 2.5%. Rainbow upgrade chances: Common 15%, Uncommon 10%, Rare 7.5%, Epic 5%, Legendary 2.5%, Mythic 1%. Shadow upgrade chances: Common 5%, Uncommon 2.5%, Rare 2%, Epic 1%, Legendary 0.5%, Mythic 0.1%.">
         <strong id="weather-name">☀ Clear skies</strong>
         <span id="weather-countdown" class="weather-countdown" role="timer" aria-live="off">Checking next event…</span>
         <span id="weather-detail">Events start at :00, :15, :30 and :45</span>
@@ -232,7 +232,7 @@
       <div id="bento-results" class="pull-results bento-results hidden"></div>
       </section>
       <section id="shop-potions-panel" class="relic-tab-panel" role="tabpanel" aria-labelledby="shop-tab-potions" hidden>
-      <p class="inv-hint">Potions cost 500 diamonds. Each one adds 10 minutes. Luck strength stacks up to ×5; other potions keep one strength and only stack time.</p>
+      <p class="inv-hint">Bento, Triple Diamonds, Double Foods, and Gold weather cost 1,000 diamonds. Rainbow weather costs 2,500; Shadow weather costs 5,000. Every use adds 3 minutes. Different effects work together; repeat uses extend time.</p>
       <div id="shop-list" class="shop-list"></div>
       </section>
     </div>
@@ -319,14 +319,14 @@
   <script src="foods.js?v=6323ffd23f5a"></script>
   <script src="music.js?v=4"></script>
   <script src="sfx.js?v=37"></script>
-  <script src="weather.js?v=14"></script>
+  <script src="weather.js?v=15"></script>
   <script src="relics.js?v=27"></script>
   <script src="relic-shop.js?v=1"></script>
   <script src="relic-opening.js?v=24"></script>
-  <script src="game.js?v=273&amp;rev=gift1"></script>
+  <script src="game.js?v=274"></script>
   <script src="giveaway.js?v=2"></script>
   <script src="bento-fit.js?v=1"></script>
-  <script src="tutorial.js?v=8"></script>
+  <script src="tutorial.js?v=9"></script>
   <script src="playtime.js?v=2"></script>
 </body>
 </html>

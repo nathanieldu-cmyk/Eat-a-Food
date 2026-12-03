@@ -1,15 +1,10 @@
 (() => {
-  const INTERVAL = 15 * 60 * 1000;
-  const DURATION = 3 * 60 * 1000;
-  const events = [
-    {type: "double-foods", chance: 25},
-    {type: "triple-diamonds", chance: 25},
-    {type: "bento-frenzy", chance: 25},
-    {type: "gold", chance: 15},
-    {type: "rainbow", chance: 10},
-  ];
-  // Explicit global events can still select Shadow; regular rolls cannot.
-  const types = [...events.map(event => event.type), "shadow"];
+  const INTERVAL = 30 * 60 * 1000;
+  const DURATION = 5 * 60 * 1000;
+  const events = [{type:"gold",chance:75},{type:"rainbow",chance:25}];
+  // Shadow is available through personal potions and explicit admin events only.
+  const types = ["gold","rainbow","shadow"];
+  let personalWeather = null;
   const status = document.getElementById("weather-status");
   const name = document.getElementById("weather-name");
   const detail = document.getElementById("weather-detail");
@@ -41,7 +36,7 @@
       if (event === null) globalEvent = null;
       else if (typeof event.id === "string" && event.id && types.includes(event.type) &&
           Number.isFinite(event.startsAt) && Number.isFinite(event.endsAt) &&
-          event.endsAt - event.startsAt === DURATION) globalEvent = event;
+          [DURATION,180000].includes(event.endsAt - event.startsAt)) globalEvent = event;
       refresh();
     } catch {
       // Keep the last known event until its fixed end time if the feed is offline.
@@ -60,7 +55,7 @@
   }
   function scheduledType(slot) {
     // A shared 32-bit permutation selects the same weighted event for everyone.
-    // Everyone uses the same quarter-hour slot, independent of arrival or reloads.
+    // Everyone uses the same half-hour slot, independent of arrival or reloads.
     let seed = (slot ^ 0x9e3779b9) >>> 0;
     seed = Math.imul(seed ^ (seed >>> 16), 0x21f0aaad);
     seed = Math.imul(seed ^ (seed >>> 15), 0x735a2d97);
@@ -87,27 +82,25 @@
     const weather = currentWeather(now);
     const type = weather.type;
     if (status) status.dataset.weather = type;
-    if (effects && paintedType !== type) {
-      effects.dataset.weather = type;
-      paintedType = type;
+    const visualType = personalWeather?.() || type;
+    if (effects && paintedType !== visualType) {
+      effects.dataset.weather = visualType;
+      paintedType = visualType;
     }
     if (name) name.textContent = {
       gold: "✦ Gold weather", rainbow: "🌈 Rainbow weather", shadow: "🌑 Shadow weather",
-      "bento-frenzy": "🍱 Bento Box Frenzy",
-      "triple-diamonds": "💎 Triple Diamonds", "double-foods": "🍽 Double Foods", clear: "☀ Clear skies",
+      clear: "☀ Clear skies",
     }[type];
     if (detail) detail.textContent = {
       gold: "Up to 20% Gold · rarer foods have lower odds", rainbow: "Up to 15% Rainbow · rarer foods have lower odds",
       shadow: "Up to 5% Shadow · rarer foods have lower odds",
-      "bento-frenzy": "2× run boxes · 2× Gold & Rainbow odds",
-      "triple-diamonds": "3× diamonds from run foods", "double-foods": "2× independent food rolls at collection",
       clear: `Next at ${new Date(weather.nextRoll).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}`,
     }[type];
     if (timer) timer.textContent = type === "clear"
       ? `Next event in ${countdown(weather.nextRoll - now)}`
       : `Event ends in ${countdown(weather.endsAt - now)}`;
   }
-  window.GameWeather = { current: () => currentWeather(Date.now()).type, event: () => currentWeather(Date.now()) };
+  window.GameWeather = { current: () => currentWeather(Date.now()).type, event: () => currentWeather(Date.now()), setPersonalWeather: callback => {personalWeather=callback;refresh();} };
   refresh();
   setInterval(refresh, 1000);
   syncEvent();
