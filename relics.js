@@ -30,12 +30,12 @@
       {id:'chili', name:'Chili Charm', icon:'🌶️', weight:51, stats:{speed:[4,6,8,12,16,22]},rarityStats:{godly:{speed:28}}},
       {id:'dish', name:'Diamond Dish', icon:'💎', weight:51, stats:{diamonds:[5,10,15,25,35,50]}},
       {id:'badge', name:'Chef’s Badge', icon:'🏅', weight:41, stats:{speed:[1,3,4,6,8,10],sprinkleGrowth:[2,5,8,10,14,17],sprinklePoints:[2,5,8,10,14,17]},rarityStats:{godly:{sprinkleGrowth:25,sprinklePoints:25}}},
-      {id:'tooth', name:'Hunter’s Tooth', icon:'🦷', weight:51, stats:{rivalGrowth:[8,13,20,28,38,50]}},
+      {id:'tooth', name:'Hunter’s Tooth', icon:'🦷', weight:51, stats:{rivalGrowth:[8,13,20,28,38,50],rivalPoints:[8,13,20,28,38,50]}},
       {id:'magnet', name:'Sprinkles Magnet', icon:'🧲', weight:51, stats:{pickupRange:[4,6,9,12,16,20]}},
       {id:'clover', name:'Golden Clover', icon:'🍀', weight:51, stats:{luck:[10,20,35,50,75,100]}},
-      {id:'dragon', name:'Dragon Pepper', icon:'🐉', weight:1, rarities:['secret'], stats:{speed:[50],sprinkleGrowth:[30]}},
+      {id:'dragon', name:'Dragon Pepper', icon:'🐉', weight:1, rarities:['secret'], stats:{speed:[60],sprinkleGrowth:[40]}},
       {id:'hat', name:'Royal Chef’s Hat', icon:'👨‍🍳', weight:1, rarities:['secret'], stats:{speed:[25],sprinklePoints:[30],sprinkleGrowth:[30]}},
-      {id:'chopsticks', name:'Phantom Chopsticks', icon:'🥢', weight:1, rarities:['secret'], stats:{rivalGrowth:[100],rivalPoints:[50]}},
+      {id:'chopsticks', name:'Phantom Chopsticks', icon:'🥢', weight:1, rarities:['secret'], stats:{rivalGrowth:[100],rivalPoints:[100]}},
       {id:'truffle', name:'Diamond Truffle', icon:'💠', weight:1, rarities:['secret'], stats:{diamonds:[100]}},
       {id:'forbidden', name:'Forbidden Fortune', icon:'🔮', weight:1, rarities:['secret'], stats:{luck:[200]}},
     ],
@@ -165,6 +165,8 @@
     const pct=value=>`${value<0?'−':'+'}${Math.abs(value)}%`;
     const stats=relic.stats;
     if(relic.family==='badge'&&stats.sprinkleGrowth===stats.sprinklePoints)return `${pct(stats.speed)} speed, ${pct(stats.sprinkleGrowth)} growth and points from sprinkles.`;
+    if(relic.family==='hat'&&stats.sprinkleGrowth===stats.sprinklePoints)return `${pct(stats.speed)} movement speed; ${pct(stats.sprinklePoints)} points and growth from sprinkles.`;
+    if(stats.rivalGrowth!==undefined&&stats.rivalGrowth===stats.rivalPoints)return `${pct(stats.rivalGrowth)} growth and points from eating rivals.`;
     return Object.entries(stats).map(([stat,value])=>`${pct(value)} ${labels[stat]}`).join('; ')+'.';
   }
   function artHtml(id) {
