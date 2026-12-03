@@ -13,7 +13,7 @@
       {id:'rare', label:'Rare', color:'#6eb6ff', price:4000},
       {id:'epic', label:'Epic', color:'#c089ff', price:12000},
       {id:'legendary', label:'Legendary', color:'#ffb347', price:30000},
-      {id:'mythic', label:'Mythic', color:'#ff6b9d'},
+      {id:'mythic', label:'Mythic', color:'#ff6b9d', price:150000},
       {id:'godly', label:'Godly', color:'#9cf4ff', inherits:'mythic', bonusMultiplier:1.5},
       {id:'secret', label:'Secret', color:'#ffdb70'},
     ],
@@ -23,6 +23,7 @@
       rare:{rare:9400,epic:500,legendary:90,secret:10},
       epic:{epic:9400,legendary:500,mythic:75,secret:25},
       legendary:{legendary:9400,mythic:500,secret:100},
+      mythic:{mythic:9700,secret:300},
     },
     families: [
       {id:'spoon', name:'Spoon', icon:'🥄', weight:51, stats:{sprinklePoints:[5,8,12,17,23,30]}},
@@ -61,13 +62,14 @@
   const byKey = new Map(relics.map(relic=>[relic.key,relic]));
   const getRelic = key => byKey.get(key) || null;
   function parseKey(key) {const relic=getRelic(key);return relic?{id:relic.family,family:relic.family,rarity:relic.rarity,tier:relic.rarity}:null;}
-  function emptySave() {return {schema:config.schema,items:{},equipped:null,tutorialGiftEligible:false,tutorialGiftClaimed:false};}
+  function emptySave() {return {schema:config.schema,items:{},equipped:null,tutorialGiftEligible:false,tutorialGiftClaimed:false,purchaseReceipts:[]};}
   function normalize(raw, {completedTutorial=false,food=null} = {}) {
     const bag=emptySave();
     if (raw?.schema===config.schema) {
       for(const relic of relics){const n=count(raw.items?.[relic.key]);if(n)bag.items[relic.key]=n;}
       bag.equipped=getRelic(raw.equipped)&&bag.items[raw.equipped]>0?raw.equipped:null;
       bag.tutorialGiftClaimed=raw.tutorialGiftClaimed===true;
+      bag.purchaseReceipts=Array.isArray(raw.purchaseReceipts)?[...new Set(raw.purchaseReceipts.filter(id=>typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id)))].slice(-256):[];
       bag.tutorialGiftEligible=raw.tutorialGiftEligible===true||completedTutorial;
       if(raw.legacyArchive)bag.legacyArchive=raw.legacyArchive;
       return bag;
@@ -118,6 +120,16 @@
     // Roll all packs before mutating the save, then charge and award once.
     const results=Array.from({length:quantity},()=>rollPack(packId,random));
     save.diamonds-=pack.price*quantity;results.flat().forEach(key=>award(save,key));return results;
+  }
+  function applyPurchaseReceipt(save,receipt) {
+    const pack=packs.find(row=>row.id===receipt?.packId);
+    if(!pack||typeof receipt.id!=='string'||!/^[0-9a-f-]{36}$/i.test(receipt.id)||![1,3].includes(receipt.quantity)||receipt.totalCost!==pack.price*receipt.quantity||!Array.isArray(receipt.results)||receipt.results.length!==receipt.quantity||!receipt.results.every(keys=>Array.isArray(keys)&&keys.length===config.relicsPerPack&&keys.every(key=>{const relic=getRelic(key);return relic&&pack.odds.some(row=>row.rarity===relic.rarity);})))throw Error('Invalid pack receipt.');
+    if(save.relics.purchaseReceipts?.includes(receipt.id))return null;
+    if(!Number.isFinite(save.diamonds)||save.diamonds<receipt.totalCost)throw Error('Not enough diamonds to collect your purchased packs.');
+    save.diamonds-=receipt.totalCost;
+    receipt.results.flat().forEach(key=>award(save,key));
+    save.relics.purchaseReceipts=[...(save.relics.purchaseReceipts||[]),receipt.id].slice(-256);
+    return receipt.results;
   }
   function buyPack(save,packId,running=false,random=Math.random) {
     return buyPacks(save,packId,1,running,random)?.[0] || null;
@@ -175,5 +187,5 @@
     return `<svg class="relic-glyph" viewBox="0 0 96 96" aria-hidden="true"><use href="relic-art.svg?v=5#${symbol}"></use></svg>`;
   }
   const oddsText = pack => pack.odds.map(row=>`${row.chance}% ${row.label}`).join(' · ');
-  window.GameRelics={config,rarities:config.rarities,definitions:config.families,tiers:config.rarities.map(rarity=>rarity.id),packs,relics,getRelic,keyFor,parseKey,emptySave,normalize,cleanAssignments,roll,buyPack,buyPacks,equip,nextRelic,combine,effectsForKey,bankDiamonds,unlockTutorialGift,claimTutorialPack,describe,artHtml,oddsText,familyWeightTotal};
+  window.GameRelics={config,rarities:config.rarities,definitions:config.families,tiers:config.rarities.map(rarity=>rarity.id),packs,relics,getRelic,keyFor,parseKey,emptySave,normalize,cleanAssignments,roll,buyPack,buyPacks,applyPurchaseReceipt,equip,nextRelic,combine,effectsForKey,bankDiamonds,unlockTutorialGift,claimTutorialPack,describe,artHtml,oddsText,familyWeightTotal};
 })();

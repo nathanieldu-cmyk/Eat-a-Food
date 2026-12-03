@@ -21,9 +21,9 @@ test('all 61 unique relic definitions include the 48 standard pack relics with e
   if(family==='tooth')assert.equal(a.describe(relic.key),`+${stats.rivalGrowth[index]}% growth and points from eating rivals.`);
  }
 });
-test('all five prices and coalesced rarity odds match the specification and sum to exactly 100%',()=>{
- const a=api(),odds=[[9400,500,100,0,0,0,0],[0,9400,500,99,0,0,1],[0,0,9400,500,90,0,10],[0,0,0,9400,500,75,25],[0,0,0,0,9400,500,100]];
- assert.deepEqual(Array.from(a.packs,pack=>pack.price),[250,1000,4000,12000,30000]);
+test('all six prices and coalesced rarity odds match the specification and sum to exactly 100%',()=>{
+ const a=api(),odds=[[9400,500,100,0,0,0,0],[0,9400,500,99,0,0,1],[0,0,9400,500,90,0,10],[0,0,0,9400,500,75,25],[0,0,0,0,9400,500,100],[0,0,0,0,0,9700,300]];
+ assert.deepEqual(Array.from(a.packs,pack=>pack.price),[250,1000,4000,12000,30000,150000]);
  for(const [index,pack]of a.packs.entries()){
   assert.equal(pack.odds.reduce((sum,row)=>sum+row.weight,0),10000);near(pack.odds.reduce((sum,row)=>sum+row.chance,0),100);
   assert.deepEqual([...rarityNames,'secret'].map(rarity=>pack.odds.find(row=>row.rarity===rarity)?.weight||0),odds[index]);
@@ -436,15 +436,12 @@ test('the run luck tooltip names the equipped Clover or Fortune rather than hard
  }
 });
 
-test('Mythic Pack cannot be bought or rolled while Mythic relics remain obtainable and combinable',()=>{
- const a=api(),save=saveFor(a);save.diamonds=1e9;const before=JSON.stringify(save);
- assert.deepEqual(Array.from(a.packs,p=>p.id),['common','uncommon','rare','epic','legendary']);
- assert.equal(a.roll('mythic',()=>assert.fail('removed pack must not roll')),null);
- assert.equal(a.buyPack(save,'mythic',false,()=>assert.fail('removed pack must not award')),null);
- assert.equal(a.buyPacks(save,'mythic',3,false,()=>assert.fail('removed pack must not award')),null);assert.equal(JSON.stringify(save),before);
- for(const id of ['epic','legendary']){
-  const pack=a.packs.find(p=>p.id===id);let low=0;
-  for(const row of pack.odds){if(row.rarity==='mythic'){let calls=0;assert.equal(a.getRelic(a.roll(id,()=>++calls===1?(low+row.weight/2)/pack.weightTotal:0)).rarity,'mythic');break;}low+=row.weight;}
- }
+test('Mythic Pack costs 150000 diamonds and rolls exactly 97% Mythic or 3% Secret per relic',()=>{
+ const a=api(),save=saveFor(a);save.diamonds=150000;
+ const pack=a.packs.find(row=>row.id==='mythic');assert.equal(pack.price,150000);
+ assert.deepEqual(plain(pack.odds).map(({rarity,chance})=>({rarity,chance})),[{rarity:'mythic',chance:97},{rarity:'secret',chance:3}]);
+ for(const roll of [0,.969999999]){let count=0;assert.equal(a.getRelic(a.roll('mythic',()=>++count===1?roll:0)).rarity,'mythic');}
+ for(const roll of [.97,.999999999]){let count=0;assert.equal(a.getRelic(a.roll('mythic',()=>++count===1?roll:0)).rarity,'secret');}
+ const results=a.buyPack(save,'mythic',false,()=>0);assert.equal(save.diamonds,0);assert.equal(results.length,3);assert.ok(results.every(key=>key==='mythic:spoon'));
  save.relics.items['mythic:spoon']=5;assert.equal(a.combine(save,'mythic:spoon'),'godly:spoon');
 });

@@ -11,7 +11,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const scripts = [...html.matchAll(/<script\s+src="([^"?]+)(?:\?[^\"]*)?"\s*><\/script>/g)].map(match => match[1]);
 
 test('every game script is transformed, parses and has no source maps', () => {
-  assert.equal(scripts.length, 12);
+  assert.equal(scripts.length, 13);
   for (const name of scripts) {
     const built = read(output, name);
     assert.notEqual(built, read(root, name), name);

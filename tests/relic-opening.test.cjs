@@ -38,16 +38,17 @@ test('exactly three cards are required and duplicate pack taps cannot start para
 test('reduced motion reveals ordinary cards immediately but preserves each protected reveal',()=>{
  const g=boot(true);g.c.show(results);assert.equal(g.c.snapshot().phase,'sealed');assert.equal(g.c.snapshot().revealed.length,0);g.c.openPack();assert.equal(g.c.snapshot().phase,'revealing');assert.equal(g.c.snapshot().spotlightIndex,2);assert.equal(g.c.snapshot().spotlightStage,'charging');assert.deepEqual(plain(g.c.snapshot().revealed),[0,1]);g.advance(10680);assert.equal(g.c.snapshot().spotlightStage,'revealed');g.advance(2600);assert.equal(g.c.snapshot().phase,'complete');assert.equal(g.jobs.size,0);
 });
-test('the purchase handler saves all three awards before animation, blocks duplicate clicks and rejects runs',()=>{
+test('the purchase handler saves all three awards before animation, blocks duplicate clicks and rejects runs',async()=>{
  const window={};let rolls=0,open=false;const math=Object.create(Math);math.random=()=>{rolls++;return 0;};vm.runInNewContext(fs.readFileSync(path.join(root,'relics.js'),'utf8'),{window,Math:math});
  const save={diamonds:500,relics:window.GameRelics.emptySave()},shown=[],saved=[];
  window.GameRelicOpening={isOpen:()=>open,show(keys,packId,counts){assert.equal(saved.length,shown.length+1);shown.push(plain({keys,packId,counts}));open=true;}};
- const game=fs.readFileSync(path.join(root,'game.js'),'utf8'),start=game.indexOf('  function purchaseRelicPack('),end=game.indexOf('\n  function ',start+1);
- const context={window,save,state:{running:false},relicPurchaseBusy:false,finishRelicAction(){saved.push(plain(save));}};
+ const game=fs.readFileSync(path.join(root,'game.js'),'utf8'),start=game.indexOf('  async function purchaseStockedRelicPack('),end=game.indexOf('\n  function openRelics(',start+1);
+ const context={window,save,state:{running:false},relicPurchaseBusy:false,relicStatusEl:{textContent:''},renderRelicPacks(){},finishRelicAction(){saved.push(plain(save));}};
  vm.runInNewContext(game.slice(start,end)+'\nglobalThis.buy=purchaseRelicPack;',context);
- context.buy('common');context.buy('common');assert.equal(save.diamonds,250);assert.equal(rolls,6);assert.equal(shown.length,1);assert.deepEqual(shown[0],{keys:['common:spoon','common:spoon','common:spoon'],packId:'common',counts:[3,3,3]});
+ window.GameRelicShop={async purchase(id,quantity){const packs=window.GameRelics.buyPacks(save,id,quantity,false,math.random);context.finishRelicAction();return packs;}};
+ const first=context.buy('common');assert.equal(context.buy('common'),null);await first;assert.equal(save.diamonds,250);assert.equal(rolls,6);assert.equal(shown.length,1);assert.deepEqual(shown[0],{keys:['common:spoon','common:spoon','common:spoon'],packId:'common',counts:[3,3,3]});
  assert.equal(saved[0].relics.items['common:spoon'],3);
- open=false;context.state.running=true;assert.equal(context.buy('common'),null);assert.equal(save.diamonds,250);context.state.running=false;context.buy('common');assert.equal(save.diamonds,0);assert.equal(save.relics.items['common:spoon'],6);assert.equal(rolls,12);
+ open=false;context.state.running=true;assert.equal(context.buy('common'),null);assert.equal(save.diamonds,250);context.state.running=false;await context.buy('common');assert.equal(save.diamonds,0);assert.equal(save.relics.items['common:spoon'],6);assert.equal(rolls,12);
 });
 
 test('only Secret cards take over the screen, flip once, and hold before the next reveal',()=>{
@@ -91,14 +92,15 @@ test('invalid batch contents and a second active purchase cannot replace an open
  const g=boot(),pack=['common:spoon','common:fork','common:spoon'];for(const invalid of [[],[pack,pack],[pack,pack,['common:spoon']],null])assert.equal(g.c.showBatch(invalid),false);
  assert.ok(g.c.showBatch([pack,pack,pack]));assert.equal(g.c.showBatch([pack,pack,pack]),false);assert.equal(g.c.snapshot().packNumber,1);
 });
-test('the triple-purchase handler saves all nine awards before opening, charges once and blocks repeated buys',()=>{
+test('the triple-purchase handler saves all nine awards before opening, charges once and blocks repeated buys',async()=>{
  const window={};let rolls=0,open=false;const math=Object.create(Math);math.random=()=>{rolls++;return 0;};vm.runInNewContext(fs.readFileSync(path.join(root,'relics.js'),'utf8'),{window,Math:math});
  const save={diamonds:1000,relics:window.GameRelics.emptySave()},saved=[],shown=[];
  window.GameRelicOpening={isOpen:()=>open,showBatch(packs,packId,counts){assert.equal(saved.length,1);assert.equal(saved[0].diamonds,250);assert.equal(saved[0].relics.items['common:spoon'],9);shown.push(plain({packs,packId,counts}));open=true;}};
- const game=fs.readFileSync(path.join(root,'game.js'),'utf8'),start=game.indexOf('  function purchaseRelicPack('),end=game.indexOf('\n  function ',start+1);
- const context={window,save,state:{running:false},relicPurchaseBusy:false,finishRelicAction(){saved.push(plain(save));}};vm.runInNewContext(game.slice(start,end)+'\nglobalThis.buy=purchaseRelicPack;',context);
- const results=context.buy('common',false,3);assert.equal(results.length,3);assert.equal(rolls,18);assert.equal(save.diamonds,250);assert.equal(shown.length,1);assert.deepEqual(shown[0].counts,[[9,9,9],[9,9,9],[9,9,9]]);
- assert.equal(context.buy('common',false,3),null);assert.equal(rolls,18);open=false;assert.equal(context.buy('common',false,3),null);assert.equal(rolls,18);assert.equal(saved.length,1);
+ const game=fs.readFileSync(path.join(root,'game.js'),'utf8'),start=game.indexOf('  async function purchaseStockedRelicPack('),end=game.indexOf('\n  function openRelics(',start+1);
+ const context={window,save,state:{running:false},relicPurchaseBusy:false,relicStatusEl:{textContent:''},renderRelicPacks(){},finishRelicAction(){saved.push(plain(save));}};vm.runInNewContext(game.slice(start,end)+'\nglobalThis.buy=purchaseRelicPack;',context);
+ window.GameRelicShop={async purchase(id,quantity){const packs=window.GameRelics.buyPacks(save,id,quantity,false,math.random);context.finishRelicAction();return packs;}};
+ const results=await context.buy('common',false,3);assert.equal(results.length,3);assert.equal(rolls,18);assert.equal(save.diamonds,250);assert.equal(shown.length,1);assert.deepEqual(shown[0].counts,[[9,9,9],[9,9,9],[9,9,9]]);
+ assert.equal(context.buy('common',false,3),null);assert.equal(rolls,18);open=false;assert.equal(await context.buy('common',false,3),null);assert.equal(rolls,18);assert.equal(saved.length,1);
 });
 
 test('the actual reveal callback chimes for non-Secrets in every slot, including the final card',()=>{

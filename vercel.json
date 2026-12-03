@@ -24,6 +24,7 @@
     }
   ],
   "functions": {
+    "api/relic-shop.mjs": { "maxDuration": 30 },
     "api/playtime.mjs": {
       "maxDuration": 30
     }

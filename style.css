@@ -1916,3 +1916,7 @@ h1 {
 #save-code::placeholder { color: #d4b8a4; }
 #save-status { margin: 0; }
 #save-status:empty { display: none; }
+
+.relic-restock-countdown { font-variant-numeric: tabular-nums; font-weight: 700; margin: 8px 0; }
+.relic-stock-count { margin: 8px 0; font-weight: 700; }
+.relic-stock-empty { opacity: .65; }

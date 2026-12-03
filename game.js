@@ -3931,12 +3931,18 @@
 
   function renderRelicPacks() {
     const api = window.GameRelics;
+    const live = window.GameRelicShop?.snapshot();
+    const fresh = live?.shop && live.serverNow < live.shop.nextRestockAt;
     relicPacksEl.innerHTML = api.packs.map(pack => {
+      const stock = fresh ? live.shop.packs.find(row => row.id === pack.id) : null;
+      const remaining = stock?.remaining || 0;
+      const blocked = state.running || relicPurchaseBusy || live?.busy || !fresh;
+      const stockText = stock ? (stock.stock ? `${remaining} / ${stock.stock} packs remaining` : "0 packs remaining · Not stocked this restock") : live?.error ? "Shop unavailable. Reopen to retry." : "Loading stock…";
       const rarity = api.rarities.find(rarity => rarity.id === pack.rarity);
-      return `<article class="relic-shop-pack" tabindex="-1" style="--relic-rarity-color:${rarity.color}">
+      return `<article class="relic-shop-pack${stock && !remaining ? " relic-stock-empty" : ""}" tabindex="-1" style="--relic-rarity-color:${rarity.color}">
         <img class="relic-shop-pack-art" src="relic-pack.svg?v=3" width="180" height="244" alt="" />
-        <div><span class="relic-rarity-tag rarity-${rarity.id}">${rarity.label}</span><h3>${pack.name}</h3><p>${api.config.relicsPerPack} permanent relics · ${pack.price.toLocaleString()} diamonds</p><p class="relic-pack-odds">${api.oddsText(pack)}</p></div>
-        <div class="relic-pack-actions"><button class="btn primary small" type="button" aria-label="Buy ${pack.name} for ${pack.price.toLocaleString()} diamonds" data-relic-buy="${pack.id}" data-relic-quantity="1" ${state.running || save.diamonds < pack.price ? "disabled" : ""}>Buy · ${pack.price.toLocaleString()} 💎</button><button class="btn ghost small" type="button" aria-label="Buy 3 ${pack.name}s for ${(pack.price*3).toLocaleString()} diamonds" data-relic-buy="${pack.id}" data-relic-quantity="3" ${state.running || save.diamonds < pack.price*3 ? "disabled" : ""}>Buy 3 · ${(pack.price*3).toLocaleString()} 💎</button></div>
+        <div><span class="relic-rarity-tag rarity-${rarity.id}">${rarity.label}</span><h3>${pack.name}</h3><p>${api.config.relicsPerPack} permanent relics · ${pack.price.toLocaleString()} diamonds</p><p class="relic-pack-odds">${api.oddsText(pack)}</p><p class="relic-stock-count">${stockText}</p></div>
+        <div class="relic-pack-actions"><button class="btn primary small" type="button" aria-label="Buy ${pack.name} for ${pack.price.toLocaleString()} diamonds" data-relic-buy="${pack.id}" data-relic-quantity="1" ${blocked || remaining < 1 || save.diamonds < pack.price ? "disabled" : ""}>Buy · ${pack.price.toLocaleString()} 💎</button><button class="btn ghost small" type="button" aria-label="Buy 3 ${pack.name}s for ${(pack.price*3).toLocaleString()} diamonds" data-relic-buy="${pack.id}" data-relic-quantity="3" ${blocked || remaining < 3 || save.diamonds < pack.price*3 ? "disabled" : ""}>Buy 3 · ${(pack.price*3).toLocaleString()} 💎</button></div>
       </article>`;
     }).join("");
   }
@@ -4005,8 +4011,33 @@
     for (const [panel, top, left] of scroll) { panel.scrollTop = top; panel.scrollLeft = left; }
   }
 
+  async function purchaseStockedRelicPack(packId, quantity) {
+    const pack = window.GameRelics.packs.find(row => row.id === packId);
+    if (!pack || ![1,3].includes(quantity) || save.diamonds < pack.price * quantity || !window.GameRelicShop) return null;
+    relicPurchaseBusy = true;
+    renderRelicPacks();
+    try {
+      const packs = await window.GameRelicShop.purchase(packId, quantity);
+      if (!packs) return null;
+      const counts = packs.map(keys => keys.map(key => save.relics.items[key]));
+      if (!state.running) {
+        window.GameSfx?.play("collect");
+        if (packs.length === 1) window.GameRelicOpening?.show(packs[0], packId, counts[0]);
+        else window.GameRelicOpening?.showBatch(packs, packId, counts);
+      }
+      return quantity === 1 ? packs[0] : packs;
+    } catch (error) {
+      relicStatusEl.textContent = error.message || "Could not buy this pack. Try again.";
+      return null;
+    } finally {
+      relicPurchaseBusy = false;
+      if (state.relicsOpen) renderRelicPacks();
+    }
+  }
+
   function purchaseRelicPack(packId, free = false, quantity = 1) {
     if (state.running || relicPurchaseBusy || window.GameRelicOpening?.isOpen() || (free && quantity !== 1)) return null;
+    if (!free) return purchaseStockedRelicPack(packId, quantity);
     relicPurchaseBusy = true;
     try {
       // Check this tab’s saved gift ledger before granting its tutorial reward.
@@ -4044,6 +4075,7 @@
     relicModal.classList.remove("hidden");
     relicModal.setAttribute("aria-hidden", "false");
     relicCloseBtn.focus();
+    window.GameRelicShop?.refresh().catch(error => { relicStatusEl.textContent = error.message; });
   }
 
   function closeRelics() {
@@ -6136,6 +6168,23 @@
     moveKeys.delete(e.key.toLowerCase());
   });
   window.addEventListener("blur", () => { moveKeys.clear(); resetTouchControls(); });
+
+  window.GameRelicShop?.setReceiver(receipt => {
+    if (saveReloading) throw Error("Your account progress is updating. Reopen the shop after it finishes.");
+    const packs = window.GameRelics.applyPurchaseReceipt(save, receipt);
+    if (packs) finishRelicAction(`${receipt.quantity === 1 ? "Pack purchased" : "3 packs purchased"}: ${packs.flat().length} permanent relics added to your collection.`);
+    else persistSave();
+    return packs;
+  }, (id,quantity) => {
+    const pack = window.GameRelics.packs.find(row => row.id === id);
+    return !!pack && !state.running && save.diamonds >= pack.price * quantity;
+  });
+  window.GameRelicShop?.subscribe(() => {
+    if (!state.relicsOpen) return;
+    renderRelicPacks();
+    const error = window.GameRelicShop.snapshot().error;
+    if (error) relicStatusEl.textContent = error;
+  });
 
   window.GameGiveaway = { claim: claimRainbowPepper };
   window.GameTutorialApi = {
