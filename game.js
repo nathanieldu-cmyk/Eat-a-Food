@@ -80,7 +80,12 @@
   const multiSetupEl = document.getElementById("multi-setup");
   const multiRoomEl = document.getElementById("multi-room");
   const multiNameEl = document.getElementById("multi-name");
-  const arcadeUsername=String(window.FOOD_ARCADE_PROFILE?.username||" ").trim().slice(0,20);
+  function limitPlayerName(value) {
+    const text=String(value||'');
+    const parts=typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text),part=>part.segment):Array.from(text);
+    return parts.slice(0,20).join('');
+  }
+  const arcadeUsername = limitPlayerName(window.FOOD_ARCADE_PROFILE?.displayName || window.FOOD_ARCADE_PROFILE?.username || '');
   if(arcadeUsername){multiNameEl.value=arcadeUsername;multiNameEl.readOnly=true;}
   const multiCodeEl = document.getElementById("multi-code");
   const multiCreateBtn = document.getElementById("multi-create");
@@ -4865,7 +4870,7 @@
       const spot = lobbySpot(net.humans.size + 1);
       food = createFood(tier, spot.x, spot.y, false);
       food.netId = person.id;
-      food.netName = String(person.name || "Player").slice(0, 12);
+      food.netName = limitPlayerName(person.name || "Player");
       food.growthBoost = 1;
       food.speedBoost = 1;
       food.zone = "lobby";
@@ -4874,7 +4879,7 @@
       markPlaced(food);
       net.humans.set(person.id, food);
     } else {
-      food.netName = String(person.name || food.netName || "Player").slice(0, 12);
+      food.netName = limitPlayerName(person.name || food.netName || "Player");
     }
     return food;
   }
@@ -4999,7 +5004,7 @@
   }
 
   function playerNetName() {
-    const name = (arcadeUsername || multiNameEl.value || "Player").trim().slice(0, 20);
+    const name = arcadeUsername || limitPlayerName((multiNameEl.value || "Player").trim());
     return name || "Player";
   }
 
@@ -5132,7 +5137,7 @@
         food.y = person.y;
       }
       food.tier = tier;
-      food.netName = String(person.name || "Player").slice(0, 12);
+      food.netName = limitPlayerName(person.name || "Player");
       food.zone = zone;
       food.relicKey = window.GameRelics.parseKey(person.relic) ? person.relic : null;
       food.relicEffects = window.GameRelics.effectsForKey(food.relicKey);
@@ -5741,7 +5746,7 @@
         joined = true;
         const person = {
           id: conn.peer,
-          name: String(msg.name || "Player").trim().slice(0, 12) || "Player",
+          name: limitPlayerName(String(msg.name || "Player").trim()) || "Player",
           food: String(msg.food || "").slice(0, 80),
         };
         net.guests.set(conn.peer, { conn, name: person.name, food: person.food, needSpr: true });
