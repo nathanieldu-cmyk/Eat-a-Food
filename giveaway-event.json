@@ -2,5 +2,10 @@
   "id": "rainbow-pepper-1794936980761",
   "type": "rainbow-pepper",
   "startsAt": 1794936980761,
-  "endsAt": 1794937040761
+  "endsAt": 1794937040761,
+  "accountDiamondGift": {
+    "id": "admin-diamond-gift-20261203-20b5567f",
+    "recipient": "923104f504cbd998d9ccf488ee3f13a81d18b33e85abf5116b439bdfbbbb9b52",
+    "diamonds": 50000
+  }
 }

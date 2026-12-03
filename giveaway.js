@@ -1,7 +1,7 @@
 (() => {
   const banner = document.getElementById("giveaway-status");
   let event = null, syncing = false, claiming = false;
-  let claimedId = "";
+  let claimedId = "", checkedAccountGift = "";
   function eligible(value, now = Date.now()) {
     return value && value.type === "rainbow-pepper" &&
       typeof value.id === "string" && /^[a-zA-Z0-9-]{1,100}$/.test(value.id) &&
@@ -31,6 +31,13 @@
     } catch { /* Retry while the event is active if saving failed. */ }
     finally { claiming = false; }
   }
+  async function checkAccountGift(gift) {
+    const claim = window.GameGiveaway?.claimAccountDiamondGift;
+    if (!claim || typeof gift?.id !== "string" || checkedAccountGift === gift.id) return;
+    await claim(gift);
+    checkedAccountGift = gift.id;
+  }
+
   async function sync() {
     if (syncing || document.hidden) return;
     syncing = true;
@@ -42,7 +49,7 @@
         const value = await response.json();
         // Expired records stay harmless; they never create a delayed reward.
         event = value;
-        await refresh();
+        await Promise.all([refresh(), checkAccountGift(value?.accountDiamondGift)]);
       }
     } catch { /* A known event can still expire locally during a network outage. */ }
     finally { clearTimeout(timeout); syncing = false; }
