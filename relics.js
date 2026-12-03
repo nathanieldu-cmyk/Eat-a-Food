@@ -13,7 +13,7 @@
       {id:'rare', label:'Rare', color:'#6eb6ff', price:4000},
       {id:'epic', label:'Epic', color:'#c089ff', price:12000},
       {id:'legendary', label:'Legendary', color:'#ffb347', price:30000},
-      {id:'mythic', label:'Mythic', color:'#ff6b9d', price:150000},
+      {id:'mythic', label:'Mythic', color:'#ff6b9d', price:120000,legacyPrices:[150000]},
       {id:'godly', label:'Godly', color:'#9cf4ff', inherits:'mythic', bonusMultiplier:1.5},
       {id:'secret', label:'Secret', color:'#ffdb70'},
     ],
@@ -49,7 +49,7 @@
   const packs = config.rarities.filter(rarity=>config.packOdds[rarity.id]).map(rarity=>{
     const odds = config.rarities.map(result=>({rarity:result.id,label:result.label,weight:config.packOdds[rarity.id][result.id]||0})).filter(row=>row.weight);
     const weightTotal=odds.reduce((sum,row)=>sum+row.weight,0);
-    return {id:rarity.id,name:`${rarity.label} Pack`,rarity:rarity.id,price:rarity.price,weightTotal,odds:odds.map(row=>({...row,chance:row.weight*100/weightTotal}))};
+    return {id:rarity.id,name:`${rarity.label} Pack`,rarity:rarity.id,price:rarity.price,legacyPrices:rarity.legacyPrices||[],weightTotal,odds:odds.map(row=>({...row,chance:row.weight*100/weightTotal}))};
   });
   const relics = config.rarities.flatMap((rarity,index)=>familiesForRarity(rarity.id).map(family=>({
     key:keyFor(family.id,rarity.id),family:family.id,rarity:rarity.id,name:`${rarity.label} ${family.name}`,icon:family.icon,color:rarity.color,
@@ -123,7 +123,7 @@
   }
   function applyPurchaseReceipt(save,receipt) {
     const pack=packs.find(row=>row.id===receipt?.packId);
-    if(!pack||typeof receipt.id!=='string'||!/^[0-9a-f-]{36}$/i.test(receipt.id)||![1,3].includes(receipt.quantity)||receipt.totalCost!==pack.price*receipt.quantity||!Array.isArray(receipt.results)||receipt.results.length!==receipt.quantity||!receipt.results.every(keys=>Array.isArray(keys)&&keys.length===config.relicsPerPack&&keys.every(key=>{const relic=getRelic(key);return relic&&pack.odds.some(row=>row.rarity===relic.rarity);})))throw Error('Invalid pack receipt.');
+    if(!pack||typeof receipt.id!=='string'||!/^[0-9a-f-]{36}$/i.test(receipt.id)||![1,3].includes(receipt.quantity)||![pack.price,...pack.legacyPrices].some(price=>receipt.totalCost===price*receipt.quantity)||!Array.isArray(receipt.results)||receipt.results.length!==receipt.quantity||!receipt.results.every(keys=>Array.isArray(keys)&&keys.length===config.relicsPerPack&&keys.every(key=>{const relic=getRelic(key);return relic&&pack.odds.some(row=>row.rarity===relic.rarity);})))throw Error('Invalid pack receipt.');
     if(save.relics.purchaseReceipts?.includes(receipt.id))return null;
     if(!Number.isFinite(save.diamonds)||save.diamonds<receipt.totalCost)throw Error('Not enough diamonds to collect your purchased packs.');
     save.diamonds-=receipt.totalCost;

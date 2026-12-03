@@ -9,7 +9,7 @@ The live game uses `/api/relic-shop` for shared, fixed five-minute restock windo
 - Rare: 60%, 1–5 packs, 4,000 diamonds.
 - Epic: 40%, 1–3 packs, 12,000 diamonds.
 - Legendary: 15%, 1–2 packs, 30,000 diamonds.
-- Mythic: 5%, one pack, 150,000 diamonds. Each of its three independent relic rolls is 97% Mythic and 3% Secret.
+- Mythic: 5%, one pack, 120,000 diamonds. Each of its three independent relic rolls is 97% Mythic and 3% Secret.
 
 Presence rolls are independent. Conditional on appearing, each extra pack has half the quantity weight of the previous amount. For example, Epic quantities 1, 2, 3 have relative weights 4, 2, 1. Common quantities 3 through 10 have weights 128 through 1. Other relic drop odds, family weights and combine rules are unchanged. Godly remains combine-only. The free tutorial gift does not consume shop stock.
 
@@ -18,6 +18,8 @@ Stock rolls use a server-only HMAC of the fixed slot and pack ID. Every account 
 ## Purchases and recovery
 
 The backend checks the slot and remaining count, rolls the rewards, stores a unique purchase receipt and reduces personal stock in a single conditional write. Repeating the same request returns the original receipt and never rolls or deducts stock again. A stale slot, insufficient stock, invalid quantity or unauthorized request fails without consuming stock.
+
+Mythic purchases created before the price reduction can still recover their original 150,000-diamond receipt; all new purchases cost 120,000 diamonds.
 
 The browser validates the receipt, deducts diamonds and awards its relics once, then persists the receipt ID inside the existing encrypted save. It waits for the existing account cloud-save synchronization before acknowledging delivery. Lost responses can be recovered from unacknowledged server receipts on the next shop load, including on another device. Up to 256 applied IDs are retained in saves; the server retains all unacknowledged receipts and its last 128 acknowledged receipts. More than the maximum possible purchases in a restock are retained for retry safety. This is a quota and delivery system for the existing client-owned game economy; it does not move the game's entire currency/equipment simulation to the server.
 

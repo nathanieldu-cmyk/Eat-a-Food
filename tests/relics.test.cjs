@@ -23,7 +23,7 @@ test('all 61 unique relic definitions include the 48 standard pack relics with e
 });
 test('all six prices and coalesced rarity odds match the specification and sum to exactly 100%',()=>{
  const a=api(),odds=[[9400,500,100,0,0,0,0],[0,9400,500,99,0,0,1],[0,0,9400,500,90,0,10],[0,0,0,9400,500,75,25],[0,0,0,0,9400,500,100],[0,0,0,0,0,9700,300]];
- assert.deepEqual(Array.from(a.packs,pack=>pack.price),[250,1000,4000,12000,30000,150000]);
+ assert.deepEqual(Array.from(a.packs,pack=>pack.price),[250,1000,4000,12000,30000,120000]);
  for(const [index,pack]of a.packs.entries()){
   assert.equal(pack.odds.reduce((sum,row)=>sum+row.weight,0),10000);near(pack.odds.reduce((sum,row)=>sum+row.chance,0),100);
   assert.deepEqual([...rarityNames,'secret'].map(rarity=>pack.odds.find(row=>row.rarity===rarity)?.weight||0),odds[index]);
@@ -436,9 +436,9 @@ test('the run luck tooltip names the equipped Clover or Fortune rather than hard
  }
 });
 
-test('Mythic Pack costs 150000 diamonds and rolls exactly 97% Mythic or 3% Secret per relic',()=>{
- const a=api(),save=saveFor(a);save.diamonds=150000;
- const pack=a.packs.find(row=>row.id==='mythic');assert.equal(pack.price,150000);
+test('Mythic Pack costs 120000 diamonds and rolls exactly 97% Mythic or 3% Secret per relic',()=>{
+ const a=api(),save=saveFor(a);save.diamonds=120000;
+ const pack=a.packs.find(row=>row.id==='mythic');assert.equal(pack.price,120000);
  assert.deepEqual(plain(pack.odds).map(({rarity,chance})=>({rarity,chance})),[{rarity:'mythic',chance:97},{rarity:'secret',chance:3}]);
  for(const roll of [0,.969999999]){let count=0;assert.equal(a.getRelic(a.roll('mythic',()=>++count===1?roll:0)).rarity,'mythic');}
  for(const roll of [.97,.999999999]){let count=0;assert.equal(a.getRelic(a.roll('mythic',()=>++count===1?roll:0)).rarity,'secret');}

@@ -86,3 +86,11 @@ test('API authentication, origin checks, input limits, and server availability f
  const {createRelicShopHandler}=await core,unavailable=createRelicShopHandler({service:{read:async()=>{throw Error('offline');}},authenticate:async()=> 'alice'});
  assert.equal((await unavailable(new Request(g.url))).status,503);
 });
+
+test('Mythic purchases cost 120000 while older paid-price receipts remain recoverable exactly once',async()=>{
+ const {shopPacks}=await core,a=loadRelics();assert.equal(shopPacks.find(pack=>pack.id==='mythic').price,120000);
+ const old={id:randomUUID(),slot:1,packId:'mythic',quantity:1,totalCost:150000,results:[['mythic:spoon','mythic:fork','mythic:chili']]};
+ const save={diamonds:150000,relics:a.emptySave()};assert.equal(a.applyPurchaseReceipt(save,old).flat().length,3);assert.equal(save.diamonds,0);
+ save.relics=a.normalize(plain(save.relics));assert.equal(a.applyPurchaseReceipt(save,old),null);assert.equal(save.diamonds,0);
+ const current={...old,id:randomUUID(),totalCost:120000};save.diamonds=120000;assert.equal(a.applyPurchaseReceipt(save,current).flat().length,3);assert.equal(save.diamonds,0);
+});
