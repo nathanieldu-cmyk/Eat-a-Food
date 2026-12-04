@@ -29,6 +29,7 @@
   const lastOrb = new Map();
   let context = null, masterGain = null, noiseBuffer = null;
   const mythicSample = {url:'audio/relic-mythic-continuous.wav?v=10', buffer:null, promise:null};
+  const bentoSamples = Object.fromEntries(['opening','rare','epic'].map(name => [name, {url:`audio/bento-reference-${name}.wav?v=1`,buffer:null,promise:null}]));
   const mythicImpactOffset = 2.3;
   let mythicVoice = null, secretVoice = null;
   const secretSample = {url:'audio/relic-secret-synced.wav?v=5', buffer:null, promise:null};
@@ -144,7 +145,29 @@
     if (secretSample.buffer) start(secretSample.buffer); else loadRecordedSample(secretSample).then(start);
     return () => stopVoice(voice);
   }
+  function prepareBento() {
+    return wake() ? Promise.all(Object.values(bentoSamples).map(loadRecordedSample)) : null;
+  }
+  function playBento(name, delay) {
+    if (!wake()) return;
+    const sample = bentoSamples[name.replace('bento-reference-', '')];
+    if (!sample) return;
+    const voice = {osc:null, gain:null}; active.add(voice);
+    function start(buffer) {
+      if (!active.has(voice) || muted || document.hidden) return;
+      if (!buffer) { stopVoice(voice); return; }
+      const source = context.createBufferSource(), gain = context.createGain();
+      voice.osc = source; voice.gain = gain; source.buffer = buffer;
+      const at = context.currentTime + Math.max(0, delay);
+      gain.gain.setValueAtTime(1, at); source.connect(gain); gain.connect(masterGain);
+      source.onended = () => { active.delete(voice); source.disconnect(); gain.disconnect(); };
+      source.start(at); source.stop(at + buffer.duration + .015);
+    }
+    if (sample.buffer) start(sample.buffer); else loadRecordedSample(sample).then(start);
+    return () => stopVoice(voice);
+  }
   function play(name, delay = 0) {
+    if (name.startsWith("bento-reference-")) return playBento(name, delay);
     if (['relic-secret-blackout','relic-charge-secret','relic-secret-impact'].includes(name)) return wake() ? playSecret(name, delay) : undefined;
     if (name === 'relic-charge-mythic' || name === 'relic-reveal-mythic') return wake() ? playMythic(name, delay) : undefined;
     return playSynth(name, delay);
@@ -221,5 +244,5 @@
     } else wake();
   });
   window.addEventListener('pagehide', stopAll);
-  window.GameSfx = {play, prepareMythic, prepareSecret, setPackOpening(active) { packOpening = !!active; if (packOpening) { stopAll(); lastOrb.clear(); prepareMythic(); } }};
+  window.GameSfx = {play, prepareMythic, prepareSecret, prepareBento, setPackOpening(active, kind = "relic") { packOpening = !!active; if (packOpening) { stopAll(); lastOrb.clear(); if (kind === "bento") prepareBento(); else prepareMythic(); } }};
 })();

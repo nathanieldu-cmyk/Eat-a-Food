@@ -301,3 +301,13 @@ test('Secret audio delays the blackout and preserves the timing of the opening b
  }
  for(let i=0;i<synced.length;i+=2)assert.ok(Math.abs(synced.readInt16LE(i))<32767,'no clipped samples');
 });
+
+test('Bento samples come from the supplied recording, preload once, respect volume and mute, and contain no synth layers',async()=>{
+ const urls=[],flush=()=>new Promise(resolve=>setImmediate(resolve));
+ const g=boot(false,true,async url=>{urls.push(url);return {ok:true,arrayBuffer:async()=>new ArrayBuffer(32)};},35);
+ g.events.pointerdown();g.api.setPackOpening(true,'bento');await g.api.prepareBento();const ctx=g.contexts[0];
+ assert.equal(urls.length,3);for(const name of ['opening','rare','epic'])assert.ok(urls.some(url=>url.includes(`bento-reference-${name}.wav`)));
+ for(const name of ['opening','rare','epic']){const before=ctx.voices.length;const stop=g.api.play(`bento-reference-${name}`);await flush();assert.equal(ctx.voices.length,before+1);assert.equal(ctx.voices.at(-1).buffer.duration,4.85);stop();assert.ok(ctx.voices.at(-1).stops.includes('now'));}
+ await g.api.prepareBento();assert.equal(urls.length,3);const before=ctx.voices.length;g.api.play('collect');assert.equal(ctx.voices.length,before,'ordinary collection audio is suppressed during opening');g.toggleEffects();g.api.play('bento-reference-rare');assert.equal(ctx.voices.length,before);
+ const wave=require('node:fs');for(const name of ['opening','rare','epic']){const data=wave.readFileSync(path.join(root,`audio/bento-reference-${name}.wav`));assert.equal(data.toString('ascii',0,4),'RIFF');assert.ok(data.length>40000);}
+});

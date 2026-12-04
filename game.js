@@ -3821,7 +3821,7 @@
   function openBento() {
     advanceBento();
     if (state.running || save.bento.ready <= 0 || window.GameBentoOpening?.isOpen()) return;
-    window.GameSfx?.play("bento");
+    if (!window.GameBentoOpening) window.GameSfx?.play("bento");
     const seenBefore = new Set(Object.keys(save.discovered || {}));
     const boxes = save.bento.ready;
     const goldBoxes = save.bento.readyTypes.filter((type) => type === "gold").length;

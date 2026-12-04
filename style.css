@@ -1934,6 +1934,9 @@ h1 {
 .bento-opening-cards { --card-width: clamp(86px, 12vw, 156px); --card-gap: clamp(14px, 2.4vw, 32px); position: absolute; inset: 21% 0 0; perspective: 1000px; }
 .bento-food-card { --card-ink: #1267b8; --card-fill: #368fe8; position: absolute; left: calc(50% - var(--card-width) / 2); width: var(--card-width); transform: translateX(calc(var(--card-position) * (var(--card-width) + var(--card-gap)))); transition: transform .5s cubic-bezier(.2,.8,.2,1); }
 .bento-food-card[data-effect="epic"] { --card-ink: #810fbb; --card-fill: #b737ec; }
+.bento-food-card[data-rarity="legendary"] { --card-ink: #b87914; --card-fill: #f3c73b; }
+.bento-food-card[data-rarity="mythic"] { --card-ink: #a3212a; --card-fill: #e7444b; }
+.bento-food-card[data-rarity="legendary"] .bento-food-name, .bento-food-card[data-rarity="legendary"] .bento-food-odds { color: #51310c; text-shadow: none; }
 .bento-food-flight { position: relative; animation: bento-card-emerge .6s cubic-bezier(.2,.8,.2,1) both; }
 .bento-food-flip { position: relative; aspect-ratio: .76; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2,.8,.2,1); }
 .bento-food-back, .bento-food-front { position: absolute; inset: 0; border: 3px solid var(--card-ink); border-radius: 8px; background: var(--card-fill); backface-visibility: hidden; -webkit-backface-visibility: hidden; }

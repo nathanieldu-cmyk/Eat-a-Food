@@ -14,9 +14,9 @@
     function nextCard() {
       visible++; phase = 'back'; emit();
       const rare = boxes[boxIndex].foods[visible - 1].rarity === 'rare';
-      later(reducedMotion ? 120 : rare ? 1250 : 1550, () => {
+      later(rare ? 1050 : 1550, () => {
         revealed = visible; phase = 'revealed'; emit();
-        later(reducedMotion ? 400 : 750, () => {
+        later(450, () => {
           if (revealed < 3) nextCard();
           else { phase = 'complete'; emit(); later(reducedMotion ? 1000 : 1800, () => {
             if (boxIndex + 1 < boxes.length) { boxIndex++; openBox(); } else close();
@@ -24,7 +24,7 @@
         });
       });
     }
-    function openBox() { visible = 0; revealed = 0; phase = 'opening'; emit(); later(reducedMotion ? 120 : 800, nextCard); }
+    function openBox() { visible = 0; revealed = 0; phase = 'opening'; emit(); later(1450, nextCard); }
     return {
       show(batch) {
         if (phase !== 'closed' || !Array.isArray(batch) || !batch.length || !batch.every(box =>
@@ -63,11 +63,16 @@
   const cards = root.querySelector('.bento-opening-cards'), boxArt = root.querySelector('.bento-opening-box');
   const announcement = root.querySelector('.bento-opening-announcement');
   const rarityNames = {rare:'Rare', epic:'Epic', legendary:'Legendary', mythic:'Mythic'};
+  let soundStops = [];
+  const cue = name => { const stop = window.GameSfx?.play(name); if (typeof stop === "function") soundStops.push(stop); };
   let previousBox = -1, previousRevealed = 0, previousVisible = 0, previousFocus = null, inerted = [];
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
   const controller = createController(state => {
     if (state.phase === 'closed') {
       root.hidden = true;
+      for (const stop of soundStops) stop(); soundStops = [];
+      window.GameSfx?.setPackOpening?.(false, 'bento');
+      window.GameMusic?.setPackOpening?.(false);
       for (const [element, value] of inerted) element.inert = value;
       inerted = []; previousBox = -1;
       if (previousFocus?.isConnected) previousFocus.focus({preventScroll:true});
@@ -75,6 +80,9 @@
       return;
     }
     if (root.hidden) {
+      window.GameMusic?.setPackOpening?.(true);
+      window.GameSfx?.setPackOpening?.(true, 'bento');
+      window.GameSfx?.prepareBento?.();
       previousFocus = document.activeElement;
       inerted = [...document.body.children].filter(element => element !== root && element.tagName !== 'SCRIPT').map(element => [element, element.inert]);
       for (const [element] of inerted) element.inert = true;
@@ -83,12 +91,14 @@
     if (previousBox !== state.boxIndex) {
       previousBox = state.boxIndex; previousRevealed = 0; previousVisible = 0;
       cards.replaceChildren();
+      cue('bento-reference-opening');
       boxArt.dataset.variant = state.box.type;
       root.querySelector('.bento-opening-remaining').textContent = String(state.total - state.boxIndex);
       announcement.textContent = `Opening Bento Box ${state.boxIndex + 1} of ${state.total}.`;
       for (const food of state.box.foods) {
         const card = document.createElement('div'); card.className = 'bento-food-card'; card.hidden = true;
         card.dataset.effect = food.rarity === 'rare' ? 'rare' : 'epic';
+        card.dataset.rarity = food.rarity;
         card.innerHTML = `<div class="bento-food-flight"><div class="bento-food-flip"><div class="bento-food-back"></div><div class="bento-food-front" aria-hidden="true"><strong class="bento-food-name"></strong><span class="bento-food-art" aria-hidden="true"></span><span class="bento-food-odds"></span></div></div><span class="bento-food-rarity"></span></div>`;
         card.querySelector('.bento-food-name').textContent = food.name;
         card.querySelector('.bento-food-art').textContent = food.emoji || '🍱';
@@ -107,11 +117,11 @@
       card.querySelector('.bento-food-front').setAttribute('aria-hidden', String(index >= state.revealed));
       if (index < state.revealed) card.setAttribute('aria-label', `${state.box.foods[index].name}, ${rarityNames[state.box.foods[index].rarity]}`);
     });
-    if (state.visible > previousVisible) { window.GameSfx?.play('bento'); previousVisible = state.visible; }
+    if (state.visible > previousVisible) { cue(state.box.foods[state.visible - 1].rarity === 'rare' ? 'bento-reference-rare' : 'bento-reference-epic'); previousVisible = state.visible; }
     if (state.revealed > previousRevealed) {
       const food = state.box.foods[state.revealed - 1];
       announcement.textContent = `${food.name}, ${rarityNames[food.rarity]}.`;
-      window.GameSfx?.play('collect'); previousRevealed = state.revealed;
+      previousRevealed = state.revealed;
     }
   }, {reducedMotion});
   root.addEventListener('click', () => { if (controller.snapshot().phase === 'complete') controller.close(); });
