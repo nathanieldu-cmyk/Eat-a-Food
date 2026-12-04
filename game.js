@@ -3820,26 +3820,29 @@
 
   function openBento() {
     advanceBento();
-    if (state.running || save.bento.ready <= 0) return;
+    if (state.running || save.bento.ready <= 0 || window.GameBentoOpening?.isOpen()) return;
     window.GameSfx?.play("bento");
     const seenBefore = new Set(Object.keys(save.discovered || {}));
-    const beforeLuck = displayedLuckPct();
     const boxes = save.bento.ready;
     const goldBoxes = save.bento.readyTypes.filter((type) => type === "gold").length;
     const rainbowBoxes = save.bento.readyTypes.filter((type) => type === "rainbow").length;
     const gained = [];
+    const openingBoxes = [];
     for (let box = 0; box < boxes; box++) {
       const type = save.bento.readyTypes.shift();
-      gained.push(...grantBentoContents(type));
+      const foods = grantBentoContents(type);
+      gained.push(...foods);
+      openingBoxes.push({type: type || "normal", foods: foods.map(name => ({name, emoji:tierByName[name].emoji, rarity:tierByName[name].rarity, odds:tierByName[name].odds}))});
       save.bento.ready -= 1;
     }
     persistSave();
     renderShop();
     const specialLabels = [goldBoxes ? `${goldBoxes} gold` : "", rainbowBoxes ? `${rainbowBoxes} rainbow` : ""].filter(Boolean).join(", ");
     const title = boxes === 1 ? `${rainbowBoxes ? "Rainbow Bento Box" : goldBoxes ? "Gold Bento Box" : "Bento Box"} opened!` : `${boxes} Bento Boxes opened${specialLabels ? ` (${specialLabels})` : ""}!`;
-    bentoResultsEl.innerHTML = `<p class="bento-results-title">🍱 ${title} Luck +${beforeLuck}% → +${displayedLuckPct()}%</p>`;
+    bentoResultsEl.innerHTML = `<p class="bento-results-title">🍱 ${title}</p>`;
     renderPullResults(gained, seenBefore, bentoResultsEl, { keep: true });
-    if (gained.length) window.GameSfx?.play("collect", .45);
+    window.GameBentoOpening?.show(openingBoxes);
+    if (gained.length && !window.GameBentoOpening) window.GameSfx?.play("collect", .45);
     renderEquippedUi();
     renderPotionStatus();
   }
