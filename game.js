@@ -4511,12 +4511,12 @@
     overlayTitle.textContent = wipedOut ? "Wiped Out!" : "Run Ended";
     const diamondText = `${diamondsEarned.toLocaleString()} diamond${diamondsEarned === 1 ? "" : "s"}`;
     const bankText = earned
-      ? `Banked ${banked.length} food${banked.length === 1 ? "" : "s"} and ${diamondText} (rarest first):`
+      ? `Banked ${banked.length} food${banked.length === 1 ? "" : "s"} and ${diamondText}.`
       : `No new foods this run. ${diamondText}.`;
     overlayMsg.textContent =
       (wipedOut
-        ? `A rival ate you. ${bankText} (${Math.floor(state.points).toLocaleString()} pts)`
-        : `Nice run! ${bankText} (${Math.floor(state.points).toLocaleString()} pts)`) + goldText + rainbowText + bentoText;
+        ? `A rival ate you. ${bankText}`
+        : `Nice run! ${bankText}`) + goldText + rainbowText + bentoText;
     startBtn.textContent = "Back to Lobby";
     afterRunActionsEl.classList.remove("hidden");
     overlay.classList.remove("hidden");
