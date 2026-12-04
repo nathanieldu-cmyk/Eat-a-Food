@@ -1,9 +1,8 @@
 (() => {
   const INTERVAL = 30 * 60 * 1000;
   const DURATION = 5 * 60 * 1000;
-  const events = [{type:"gold",chance:75},{type:"rainbow",chance:25}];
-  // Shadow is available through personal potions and explicit admin events only.
-  const types = ["gold","rainbow","shadow"];
+  const events = ["double-diamonds","double-foods","bento-frenzy"].map(type => ({type, chance:100 / 3}));
+  const types = events.map(event => event.type);
   let personalWeather = null;
   const status = document.getElementById("weather-status");
   const name = document.getElementById("weather-name");
@@ -36,7 +35,7 @@
       if (event === null) globalEvent = null;
       else if (typeof event.id === "string" && event.id && types.includes(event.type) &&
           Number.isFinite(event.startsAt) && Number.isFinite(event.endsAt) &&
-          [DURATION,180000].includes(event.endsAt - event.startsAt)) globalEvent = event;
+          event.endsAt - event.startsAt === DURATION) globalEvent = event;
       refresh();
     } catch {
       // Keep the last known event until its fixed end time if the feed is offline.
@@ -46,12 +45,7 @@
     }
   }
   function eventTypeForRoll(roll) {
-    let cumulative = 0;
-    for (const event of events) {
-      cumulative += event.chance;
-      if (roll < cumulative / 100) return event.type;
-    }
-    return events[events.length - 1].type;
+    return events[Math.min(events.length - 1, Math.floor(roll * events.length))].type;
   }
   function scheduledType(slot) {
     // A shared 32-bit permutation selects the same weighted event for everyone.
@@ -88,12 +82,13 @@
       paintedType = visualType;
     }
     if (name) name.textContent = {
-      gold: "✦ Gold weather", rainbow: "🌈 Rainbow weather", shadow: "🌑 Shadow weather",
+      "double-diamonds": "💎 Double Diamonds", "double-foods": "🍽 Double Foods", "bento-frenzy": "🍱 Bento Frenzy",
       clear: "☀ Clear skies",
     }[type];
     if (detail) detail.textContent = {
-      gold: "Up to 20% Gold · rarer foods have lower odds", rainbow: "Up to 15% Rainbow · rarer foods have lower odds",
-      shadow: "Up to 5% Shadow · rarer foods have lower odds",
+      "double-diamonds": "2× diamonds from eligible run foods",
+      "double-foods": "Two independent rolls per eligible run food",
+      "bento-frenzy": "2× chance to earn Bento Boxes · guaranteed counts unchanged",
       clear: `Next at ${new Date(weather.nextRoll).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}`,
     }[type];
     if (timer) timer.textContent = type === "clear"

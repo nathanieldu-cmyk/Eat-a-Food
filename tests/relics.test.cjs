@@ -23,7 +23,7 @@ test('all 61 unique relic definitions include the 48 standard pack relics with e
 });
 test('all six prices and coalesced rarity odds match the specification and sum to exactly 100%',()=>{
  const a=api(),odds=[[9400,500,100,0,0,0,0],[0,9400,500,99,0,0,1],[0,0,9400,500,90,0,10],[0,0,0,9400,500,75,25],[0,0,0,0,9400,500,100],[0,0,0,0,0,9700,300]];
- assert.deepEqual(Array.from(a.packs,pack=>pack.price),[250,1000,4000,12000,30000,120000]);
+ assert.deepEqual(Array.from(a.packs,pack=>pack.price),[250,1000,4000,12000,30000,100000]);
  for(const [index,pack]of a.packs.entries()){
   assert.equal(pack.odds.reduce((sum,row)=>sum+row.weight,0),10000);near(pack.odds.reduce((sum,row)=>sum+row.chance,0),100);
   assert.deepEqual([...rarityNames,'secret'].map(rarity=>pack.odds.find(row=>row.rarity===rarity)?.weight||0),odds[index]);
@@ -116,7 +116,7 @@ test('retired stat potions cannot change current food and relic bonuses',()=>{
 });
 test('Double Foods duplicates all foods earned from a large eat',()=>{
  const g=game('secret:chopsticks');g.save.activePotions['double-foods']={endsAt:999999,stacks:1};const f=g.state.player;f.size=2e8;
- const prey=g.createFood(g.tierByName.Peanut,100,100,true);prey.size=1e8;assert.ok(g.tryEatFood(f,prey,[prey],0));assert.equal(g.state.foodsEarned,92);assert.equal(g.bankPendingFoods().length,184);
+ const prey=g.createFood(g.tierByName.Peanut,100,100,true);prey.size=1e8;assert.ok(g.tryEatFood(f,prey,[prey],0));assert.equal(g.state.foodsEarned,92);g.state.foodWeather.fill('double-foods');assert.equal(g.bankPendingFoods().length,184);
  const s=game('secret:chopsticks');sprinkle(s);near(s.state.points,100);const small=s.createFood(s.tierByName.Peanut,100,100,true);small.size=100;s.state.player.size=1000;assert.ok(s.tryEatFood(s.state.player,small,[small],0));near(s.state.points,300);
 });
 test('Diamond Dish rounds the weather-inclusive bonus once on death and preserves relic ownership',()=>{
@@ -436,9 +436,9 @@ test('the run luck tooltip names the equipped Clover or Fortune rather than hard
  }
 });
 
-test('Mythic Pack costs 120000 diamonds and rolls exactly 97% Mythic or 3% Secret per relic',()=>{
- const a=api(),save=saveFor(a);save.diamonds=120000;
- const pack=a.packs.find(row=>row.id==='mythic');assert.equal(pack.price,120000);
+test('Mythic Pack costs 100000 diamonds and rolls exactly 97% Mythic or 3% Secret per relic',()=>{
+ const a=api(),save=saveFor(a);save.diamonds=100000;
+ const pack=a.packs.find(row=>row.id==='mythic');assert.equal(pack.price,100000);
  assert.deepEqual(plain(pack.odds).map(({rarity,chance})=>({rarity,chance})),[{rarity:'mythic',chance:97},{rarity:'secret',chance:3}]);
  for(const roll of [0,.969999999]){let count=0;assert.equal(a.getRelic(a.roll('mythic',()=>++count===1?roll:0)).rarity,'mythic');}
  for(const roll of [.97,.999999999]){let count=0;assert.equal(a.getRelic(a.roll('mythic',()=>++count===1?roll:0)).rarity,'secret');}

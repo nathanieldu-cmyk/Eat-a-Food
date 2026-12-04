@@ -127,11 +127,11 @@
   const MAX_CAMERA_DISTANCE = 1650 * MAP_SCALE;
   const POINTS_PER_FOOD = 1000;
   const WEATHER_UPGRADE_CHANCES = {
-    gold: { common: 0.20, uncommon: 0.15, rare: 0.10,
-      epic: 0.075, legendary: 0.05, mythic: 0.025 },
-    rainbow: { common: 0.15, uncommon: 0.10, rare: 0.075,
+    gold: { common: 0.15, uncommon: 0.10, rare: 0.075,
       epic: 0.05, legendary: 0.025, mythic: 0.01 },
-    shadow: { common: 0.05, uncommon: 0.025, rare: 0.02,
+    rainbow: { common: 0.10, uncommon: 0.075, rare: 0.05,
+      epic: 0.025, legendary: 0.01, mythic: 0.005 },
+    shadow: { common: 0.05, uncommon: 0.04, rare: 0.02,
       epic: 0.01, legendary: 0.005, mythic: 0.001 },
   };
   const MAX_RIVALS = 5;
@@ -379,15 +379,11 @@
     return `<span class="food-icon${variant ? ` food-icon-${variant}` : ""}" aria-hidden="true"><span class="food-icon-emoji">${tier.emoji}</span>${sparkles}</span>`;
   }
 
-  const POTION_COST = 1000;
-  const POTION_DURATION_MS = 3 * 60 * 1000;
+  const POTION_DURATION_MS = 5 * 60 * 1000;
   const POTIONS = [
-    {id:"bento", name:"Bento Potion", emoji:"🍱", cost:1000, detail:"New Bento Boxes open instantly for 3 minutes"},
-    {id:"triple-diamonds", name:"Triple Diamonds Potion", emoji:"💎", cost:1000, detail:"3× diamonds from run foods earned while active for 3 minutes"},
-    {id:"double-foods", name:"Double Foods Potion", emoji:"🍽", cost:1000, detail:"Two independent food rolls per run food earned while active for 3 minutes"},
-    {id:"gold", name:"Gold Weather Potion", emoji:"🌟", cost:1000, detail:"Personal Gold weather for 3 minutes"},
-    {id:"rainbow", name:"Rainbow Weather Potion", emoji:"🌈", cost:2500, detail:"Personal Rainbow weather for 3 minutes"},
-    {id:"shadow", name:"Shadow Weather Potion", emoji:"🌑", cost:5000, detail:"Personal Shadow weather for 3 minutes"},
+    {id:"gold", name:"Gold Potion", emoji:"🌟", cost:2000, detail:"Up to 15% Gold for 5 minutes. Common 15%, Uncommon 10%, Rare 7.5%, Epic 5%, Legendary 2.5%, Mythic 1%"},
+    {id:"rainbow", name:"Rainbow Potion", emoji:"🌈", cost:5000, detail:"Up to 10% Rainbow for 5 minutes. Common 10%, Uncommon 7.5%, Rare 5%, Epic 2.5%, Legendary 1%, Mythic 0.5%"},
+    {id:"shadow", name:"Shadow Potion", emoji:"🌑", cost:10000, detail:"Up to 5% Shadow for 5 minutes. Common 5%, Uncommon 4%, Rare 2%, Epic 1%, Legendary 0.5%, Mythic 0.1%"},
   ];
 
   const BENTO_COST = 1000;
@@ -431,7 +427,7 @@
   }
 
   function starterPotions() {
-    return {...emptyPotions(), bento:1, "triple-diamonds":1, "double-foods":1};
+    return emptyPotions();
   }
 
   function emptyPotionEffect() {
@@ -679,7 +675,7 @@
   }
 
   function currentFoodPotions() {
-    return {doubleFoods:!!boostStacks("double-foods"),tripleDiamonds:!!boostStacks("triple-diamonds"),
+    return {doubleFoods:false,tripleDiamonds:false,
       weatherTypes:["gold","rainbow","shadow"].filter(type=>boostStacks(type))};
   }
 
@@ -1340,7 +1336,7 @@
   }
 
   function eligibleRunEvent(event, now = Date.now()) {
-    return event && ["gold","rainbow","shadow"].includes(event.type) && Number.isFinite(state.runStartedAtEpoch) &&
+    return event && ["double-foods","double-diamonds","bento-frenzy"].includes(event.type) && Number.isFinite(state.runStartedAtEpoch) &&
       Number.isFinite(event.startsAt) && Number.isFinite(event.endsAt) &&
       event.endsAt > event.startsAt && state.runStartedAtEpoch >= event.startsAt &&
       state.runStartedAtEpoch < event.endsAt && now >= state.runStartedAtEpoch &&
@@ -3641,13 +3637,13 @@
     return Math.random() < Math.min(1, chanceMultiplier / denominator) ? count : 0;
   }
 
-  function rollRunBentoCount(earned) {
+  function rollRunBentoCount(earned, chanceMultiplier = 1) {
     // One shared roll makes these chances cumulative: 50% for at least one
-    // bonus box and 25% for both. Luck never changes run rewards.
+    // bonus box and 25% for both. Frenzy doubles these chances, not box counts.
     const roll = Math.random();
     if (earned < 1) return 0;
-    if (earned < 5) return roll < BENTO_RUN_BASE_CHANCE ? 1 : 0;
-    if (earned < 20) return roll < 1 / 4 ? 1 : 0;
+    if (earned < 5) return roll < Math.min(1, BENTO_RUN_BASE_CHANCE * chanceMultiplier) ? 1 : 0;
+    if (earned < 20) return roll < Math.min(1, chanceMultiplier / 4) ? 1 : 0;
     const guaranteed = earned >= 500
       ? 6 + Math.floor((earned - 500) / 250)
       : earned >= 300 ? 5
@@ -3655,7 +3651,7 @@
       : earned >= 100 ? 3
       : earned >= 50 ? 2
       : earned >= 25 ? 1 : 0;
-    return guaranteed + (roll < 1 / 4 ? 2 : roll < 1 / 2 ? 1 : 0);
+    return guaranteed + (roll < Math.min(1, chanceMultiplier / 4) ? 2 : roll < Math.min(1, chanceMultiplier / 2) ? 1 : 0);
   }
 
   function bentoTimerText() {
@@ -4412,7 +4408,7 @@
 
   function runRewardWeather(endedAt = Date.now()) {
     const foodWeather = state.foodWeather.map((type,i) => state.foodWeatherEvents[i]?.type === type && eligibleRunEvent(state.foodWeatherEvents[i],endedAt)?type:"clear");
-    return {bentoFrenzy:false,foodWeather,foodPotionEffects:Array.from({length:state.foodsEarned},(_,i)=>foodPotionEffects(state.foodPotionEffects[i]))};
+    return {bentoFrenzy:foodWeather.includes("bento-frenzy"),foodWeather,foodPotionEffects:Array.from({length:state.foodsEarned},(_,i)=>foodPotionEffects(state.foodPotionEffects[i]))};
   }
 
   function recoverInterruptedRun() {
@@ -4459,7 +4455,7 @@
     for (const name of banked) rememberFood(name);
     renderPullResults(banked, seenBefore);
 
-    const baseDiamonds = earned + Array.from({length:earned},(_,i)=>state.foodWeather[i]==="triple-diamonds"||foodPotionEffects(state.foodPotionEffects[i]).tripleDiamonds).filter(Boolean).length*2;
+    const baseDiamonds = Array.from({length:earned},(_,i)=>state.foodWeather[i]==="double-diamonds" ? 2 : state.foodWeather[i]==="triple-diamonds"||foodPotionEffects(state.foodPotionEffects[i]).tripleDiamonds ? 3 : 1).reduce((sum,value)=>sum+value,0);
     const diamondReward = window.GameRelics.bankDiamonds(save, baseDiamonds, state.runRelicKey);
     const diamondsEarned = diamondReward.total;
     if (earned > save.bestRun) {
@@ -4467,12 +4463,12 @@
       bestRunEl.textContent = `${save.bestRun} foods`;
     }
     const bentoMultiplier = bentoFrenzy ? 2 : 1;
-    const baseBentoCount = rollRunBentoCount(earned);
-    const baseGoldCount = Math.min(baseBentoCount, rollRunGoldBentoCount(earned, bentoMultiplier));
-    const baseRainbowCount = Math.min(baseBentoCount - baseGoldCount, rollRunRainbowBentoCount(earned, bentoMultiplier));
-    const bentoCount = baseBentoCount * bentoMultiplier;
-    const goldRewardCount = baseGoldCount * bentoMultiplier;
-    const rainbowRewardCount = baseRainbowCount * bentoMultiplier;
+    const baseBentoCount = rollRunBentoCount(earned, bentoMultiplier);
+    const baseGoldCount = Math.min(baseBentoCount, rollRunGoldBentoCount(earned));
+    const baseRainbowCount = Math.min(baseBentoCount - baseGoldCount, rollRunRainbowBentoCount(earned));
+    const bentoCount = baseBentoCount;
+    const goldRewardCount = baseGoldCount;
+    const rainbowRewardCount = baseRainbowCount;
     const normalBentoCount = bentoCount - goldRewardCount - rainbowRewardCount;
     const bentoRewards = [
       ...Array(rainbowRewardCount).fill("rainbow"),

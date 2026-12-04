@@ -13,7 +13,7 @@
       {id:'rare', label:'Rare', color:'#6eb6ff', price:4000},
       {id:'epic', label:'Epic', color:'#c089ff', price:12000},
       {id:'legendary', label:'Legendary', color:'#ffb347', price:30000},
-      {id:'mythic', label:'Mythic', color:'#ff6b9d', price:120000,legacyPrices:[150000]},
+      {id:'mythic', label:'Mythic', color:'#ff6b9d', price:100000,legacyPrices:[120000,150000]},
       {id:'godly', label:'Godly', color:'#9cf4ff', inherits:'mythic', bonusMultiplier:1.5},
       {id:'secret', label:'Secret', color:'#ffdb70'},
     ],
