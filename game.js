@@ -755,26 +755,50 @@
     return true;
   }
 
-  async function claimAccountDiamondGift(gift) {
+  async function claimAccountGift(gift) {
     const namespace = window.FoodArcadeStorage?.namespace;
     if (typeof namespace !== "string" || !/^food-arcade:[a-f0-9]{64}:eat-a-food:$/.test(namespace) ||
         typeof gift?.id !== "string" || !/^[a-zA-Z0-9-]{1,100}$/.test(gift.id) ||
         typeof gift.recipient !== "string" || !/^[a-f0-9]{64}$/.test(gift.recipient) ||
-        !Number.isSafeInteger(gift.diamonds) || gift.diamonds <= 0 || save.giveawayClaims[gift.id] ||
-        !crypto.subtle) return false;
+        save.giveawayClaims[gift.id] || !crypto.subtle) return false;
+
+    const food = gift.food;
+    if (food !== undefined
+      ? typeof food !== "string" || !Object.hasOwn(tierByName, food) || gift.diamonds !== undefined
+      : !Number.isSafeInteger(gift.diamonds) || gift.diamonds <= 0) return false;
 
     // Match the authenticated storage namespace instead of the player's display name.
     const bytes = new TextEncoder().encode(gift.id + "\n" + namespace);
     const digest = await crypto.subtle.digest("SHA-256", bytes);
     const recipient = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
-    const diamonds = save.diamonds + gift.diamonds;
-    if (recipient !== gift.recipient || save.giveawayClaims[gift.id] || !Number.isSafeInteger(diamonds)) return false;
+    if (recipient !== gift.recipient || save.giveawayClaims[gift.id]) return false;
 
     const giveawayClaims = {...save.giveawayClaims, [gift.id]: true};
-    if (!writeSave({...save, diamonds, giveawayClaims})) return false;
-    Object.assign(save, {diamonds, giveawayClaims});
-    renderDiamonds();
-    if (!shopModal.classList.contains("hidden")) renderShop();
+    let reward;
+    if (food) {
+      const count = (save.inventory[food] || 0) + 1;
+      if (!Number.isSafeInteger(count)) return false;
+      reward = {
+        inventory: {...save.inventory, [food]: count},
+        discovered: {...save.discovered, [food]: true},
+      };
+    } else {
+      const diamonds = save.diamonds + gift.diamonds;
+      if (!Number.isSafeInteger(diamonds)) return false;
+      reward = {diamonds};
+    }
+
+    if (!writeSave({...save, ...reward, giveawayClaims})) return false;
+    Object.assign(save, reward, {giveawayClaims});
+    if (food) {
+      renderEquippedUi();
+      renderIndexButton();
+      if (!inventoryModal.classList.contains("hidden")) renderInventory();
+      if (!indexModal.classList.contains("hidden")) renderFoodIndex();
+    } else {
+      renderDiamonds();
+      if (!shopModal.classList.contains("hidden")) renderShop();
+    }
     return true;
   }
 
@@ -6183,7 +6207,7 @@
   });
 
   window.GameWeather?.setPersonalWeather?.(() => ["shadow","rainbow","gold"].find(type=>boostStacks(type)) || null);
-  window.GameGiveaway = { claim: claimRainbowPepper, claimAccountDiamondGift };
+  window.GameGiveaway = { claim: claimRainbowPepper, claimAccountGift };
   window.GameTutorialApi = {
     snapshot: () => ({step: save.tutorial.step, running: state.running, foods: state.foodsEarned,
       equipped: save.equipped, best: pickBestOwned(t => t.multiplier * t.growth * t.speed)?.name,

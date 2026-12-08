@@ -7,5 +7,10 @@
     "id": "admin-diamond-gift-20261203-20b5567f",
     "recipient": "923104f504cbd998d9ccf488ee3f13a81d18b33e85abf5116b439bdfbbbb9b52",
     "diamonds": 50000
+  },
+  "accountFoodGift": {
+    "id": "admin-golden-rice-20261208-500525150d17",
+    "recipient": "eda42266267fefd4e638ebd7555755654ddf81fc2859920a3f44c47cc03d2f7c",
+    "food": "Golden Rice"
   }
 }

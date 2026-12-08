@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..');
 let harness=fs.readFileSync(path.join(__dirname,'bento.test.cjs'),'utf8').split('const thresholds =')[0];
 harness=harness.replace('function boot(saved) {','function boot(saved, namespace) {')
  .replace('window: {}, Math: math, console,','window: {FoodArcadeStorage: namespace && {namespace}}, Math: math, console,')
- .replace('globalThis.api = { save, state, net,','globalThis.api = { claimRainbowPepper, claimAccountDiamondGift, save, state, net,')
+ .replace('globalThis.api = { save, state, net,','globalThis.api = { claimRainbowPepper, claimAccountGift, save, state, net,')
  .replace('    renderShop = () => {};','    renderShop = () => {}; renderInventory = () => {}; renderFoodIndex = () => {};');
 const ctx={require,__dirname,console};vm.runInNewContext(harness+'\nglobalThis.gameBoot=boot;',ctx);
 const event=()=>({id:'rainbow-pepper-test',type:'rainbow-pepper',startsAt:Date.now()-1000,endsAt:Date.now()-1000+60000});
@@ -26,11 +26,11 @@ test('no early, late, invalid, or hidden-player claims',()=>{
  assert.equal(hidden.gameBoot().claimRainbowPepper(event()),false);
 });
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-function bootFeed(start,record,hidden=false,lock,claimAccountDiamondGift){
+function bootFeed(start,record,hidden=false,lock,claimAccountGift){
  let now=start,claims=0;const timers=[],events={},banner={classList:{add(){},remove(){}},textContent:''};
  class Clock extends Date{static now(){return now;}}
  const document={hidden,getElementById:()=>banner,addEventListener(k,fn){events[k]=fn;}};
- const window={GameGiveaway:{claim(e){assert.ok(now>=e.startsAt&&now<e.endsAt);claims++;}, claimAccountDiamondGift},addEventListener(){}};
+ const window={GameGiveaway:{claim(e){assert.ok(now>=e.startsAt&&now<e.endsAt);claims++;}, claimAccountGift},addEventListener(){}};
  vm.runInNewContext(fs.readFileSync(path.join(root,'giveaway.js'),'utf8'),{window,document,navigator:{locks:lock?{request:lock}:undefined},Date:Clock,AbortController,setTimeout:()=>1,clearTimeout(){},setInterval(fn,ms){timers.push({fn,ms});},fetch:async()=>({ok:true,json:async()=>record})});
  return {document,banner,events,setTime:t=>{now=t;},claims:()=>claims,refresh:()=>timers.find(t=>t.ms===1000).fn(),sync:()=>timers.find(t=>t.ms===3000).fn()};
 }
@@ -54,7 +54,7 @@ diamondGift.recipient = createHash("sha256").update(diamondGift.id + "\n" + reci
 test("a targeted account gift credits the loaded save exactly once and survives reload", async () => {
   const initial = {version: 2, inventory: {Peanut: 2, Apple: 3}, diamonds: 278, bestRun: 200};
   const game = ctx.gameBoot(initial, recipientNamespace);
-  const claims = await Promise.all([game.claimAccountDiamondGift(diamondGift), game.claimAccountDiamondGift(diamondGift)]);
+  const claims = await Promise.all([game.claimAccountGift(diamondGift), game.claimAccountGift(diamondGift)]);
   assert.equal(claims.filter(Boolean).length, 1);
   assert.equal(game.save.diamonds, 50278);
   assert.equal(game.save.inventory.Apple, 3);
@@ -64,29 +64,53 @@ test("a targeted account gift credits the loaded save exactly once and survives 
 
   saved.diamonds -= 1000;
   const reopened = ctx.gameBoot(saved, recipientNamespace);
-  assert.equal(await reopened.claimAccountDiamondGift(diamondGift), false);
+  assert.equal(await reopened.claimAccountGift(diamondGift), false);
   assert.equal(reopened.save.diamonds, 49278);
 });
 
 test("a targeted gift ignores other accounts, guests, and invalid amounts", async () => {
   for (const namespace of [otherNamespace, undefined]) {
     const game = ctx.gameBoot(undefined, namespace);
-    assert.equal(await game.claimAccountDiamondGift(diamondGift), false);
+    assert.equal(await game.claimAccountGift(diamondGift), false);
     assert.equal(game.save.diamonds, 0);
   }
   const game = ctx.gameBoot(undefined, recipientNamespace);
   for (const diamonds of [-1, 0, 1.5, Infinity]) {
-    assert.equal(await game.claimAccountDiamondGift({...diamondGift, diamonds}), false);
+    assert.equal(await game.claimAccountGift({...diamondGift, diamonds}), false);
   }
   assert.equal(game.save.diamonds, 0);
 });
 
+const foodGift = {id: "account-food-test", food: "Golden Rice"};
+foodGift.recipient = createHash("sha256").update(foodGift.id + "\n" + recipientNamespace).digest("hex");
+
+test("Golden Rice is added once to the matched inventory and marked discovered", async () => {
+  const initial = {version: 2, inventory: {Peanut: 1, Rice: 2}, diamonds: 278};
+  const other = ctx.gameBoot(initial, otherNamespace);
+  assert.equal(await other.claimAccountGift(foodGift), false);
+  assert.equal(other.save.inventory["Golden Rice"], undefined);
+
+  const game = ctx.gameBoot(initial, recipientNamespace);
+  assert.equal(await game.claimAccountGift({...foodGift, food: "Not a food"}), false);
+  assert.equal(await game.claimAccountGift({...foodGift, diamonds: 1}), false);
+  const accepted = await Promise.all([game.claimAccountGift(foodGift), game.claimAccountGift(foodGift)]);
+  assert.equal(accepted.filter(Boolean).length, 1);
+  const saved = game.readStoredSave();
+  assert.equal(saved.inventory["Golden Rice"], 1);
+  assert.equal(saved.inventory.Rice, 2);
+  assert.equal(saved.discovered["Golden Rice"], true);
+  assert.equal(saved.diamonds, 278);
+  const reopened = ctx.gameBoot(saved, recipientNamespace);
+  assert.equal(await reopened.claimAccountGift(foodGift), false);
+  assert.equal(reopened.save.inventory["Golden Rice"], 1);
+});
+
 test("the giveaway feed delivers an account gift even when the public event is expired", async () => {
   const claims = [];
-  const feed = {id: "old-rainbow", type: "rainbow-pepper", startsAt: 0, endsAt: 60000, accountDiamondGift: diamondGift};
+  const feed = {id: "old-rainbow", type: "rainbow-pepper", startsAt: 0, endsAt: 60000, accountDiamondGift: diamondGift, accountFoodGift: foodGift};
   const game = bootFeed(60001, feed, false, undefined, async gift => claims.push(gift));
   await flush();
   await game.sync();
-  assert.deepEqual(claims, [diamondGift]);
+  assert.deepEqual(claims, [diamondGift, foodGift]);
   assert.equal(game.claims(), 0);
 });
