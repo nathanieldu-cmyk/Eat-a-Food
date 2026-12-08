@@ -1,8 +1,10 @@
 (() => {
   function createController(onChange, {schedule = setTimeout, cancel = clearTimeout, reducedMotion = false} = {}) {
-    let boxes = [], boxIndex = 0, visible = 0, revealed = 0, phase = 'closed', generation = 0;
+    let box = null, total = 0, visible = 0, revealed = 0, phase = 'closed', generation = 0;
+    const rarityOrder = ['rare', 'epic', 'legendary', 'mythic'];
+    const effectFor = food => food.rarity === 'rare' ? 'rare' : 'epic';
     const timers = new Set();
-    const snapshot = () => ({phase, boxIndex, total: boxes.length, box: boxes[boxIndex], visible, revealed});
+    const snapshot = () => ({phase, total, box, visible, revealed});
     const emit = () => onChange(snapshot());
     function clear() { for (const timer of timers) cancel(timer); timers.clear(); }
     function later(ms, action) {
@@ -11,27 +13,28 @@
       timers.add(timer);
     }
     function close() { if (phase === 'closed') return; generation++; clear(); phase = 'closed'; emit(); }
-    function nextCard() {
-      visible++; phase = 'back'; emit();
-      const rare = boxes[boxIndex].foods[visible - 1].rarity === 'rare';
-      later(rare ? 1050 : 1550, () => {
-        revealed = visible; phase = 'revealed'; emit();
-        later(450, () => {
-          if (revealed < 3) nextCard();
-          else { phase = 'complete'; emit(); later(reducedMotion ? 1000 : 1800, () => {
-            if (boxIndex + 1 < boxes.length) { boxIndex++; openBox(); } else close();
-          }); }
-        });
-      });
+    function revealCard() {
+      revealed++; phase = 'revealed'; emit();
+      if (revealed === box.foods.length) {
+        later(450, () => { phase = 'complete'; emit(); later(reducedMotion ? 1000 : 2200, close); });
+      } else later(450, nextCard);
     }
-    function openBox() { visible = 0; revealed = 0; phase = 'opening'; emit(); later(1450, nextCard); }
+    function nextCard() {
+      visible = revealed + 1; phase = 'back'; emit();
+      later(effectFor(box.foods[revealed]) === 'rare' ? 1050 : 1550, revealCard);
+    }
     return {
       show(batch) {
         if (phase !== 'closed' || !Array.isArray(batch) || !batch.length || !batch.every(box =>
           ['normal', 'gold', 'rainbow'].includes(box.type) && Array.isArray(box.foods) && box.foods.length === 3 && box.foods.every(food =>
             typeof food.name === 'string' && ['rare', 'epic', 'legendary', 'mythic'].includes(food.rarity)))) return false;
-        boxes = batch.map(box => ({type:box.type, foods:box.foods.map(food => ({...food}))}));
-        generation++; boxIndex = 0; openBox(); return true;
+        total = batch.length;
+        const variantOrder = ['normal', 'gold', 'rainbow'];
+        box = {type:batch.reduce((type, item) => variantOrder.indexOf(item.type) > variantOrder.indexOf(type) ? item.type : type, 'normal'),
+          foods:batch.flatMap(item => item.foods.map(food => ({...food, variant:variantOrder.includes(food.variant) ? food.variant : item.type}))).sort((a,b) =>
+            rarityOrder.indexOf(a.rarity) - rarityOrder.indexOf(b.rarity) ||
+            (Number.isFinite(a.odds) ? a.odds : 0) - (Number.isFinite(b.odds) ? b.odds : 0))};
+        generation++; visible = 0; revealed = 0; phase = 'opening'; emit(); later(1450, nextCard); return true;
       },
       close, isOpen: () => phase !== 'closed', snapshot,
     };
@@ -43,20 +46,38 @@
   root.className = 'bento-opening'; root.hidden = true; root.tabIndex = -1;
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Opening Bento Boxes');
   root.innerHTML = `<div class="bento-opening-box" aria-hidden="true">
-    <svg class="bento-opening-art" viewBox="0 0 180 150" fill="none">
-      <ellipse cx="91" cy="131" rx="68" ry="11" fill="#633521" opacity=".18"/>
-      <path d="M18 69 91 43l72 27v42c0 7-5 11-13 14l-53 19c-5 2-10 2-16 0l-52-20c-7-3-11-7-11-14Z" fill="#9e2c26" stroke="#4d2821" stroke-width="4" stroke-linejoin="round"/>
-      <path d="m91 92 72-22v40c0 7-5 11-13 14l-53 19-6 1Z" fill="#72231f"/>
-      <path d="m18 69 73-27 72 28-73 27Z" fill="#f5dcac" stroke="#4d2821" stroke-width="4" stroke-linejoin="round"/>
-      <path d="m28 69 62-22 60 23-60 22Z" fill="#f9efd2"/>
-      <path d="m91 49-1 41M60 60l61 21" stroke="#b67d4f" stroke-width="3"/>
-      <path d="m37 68 21-7 25 10-22 8Z" fill="#fffaf0"/>
-      <path d="m38 67 6 2m4-6 6 2m7 1 6 2m-10 2 6 2" stroke="#dacdb0" stroke-width="2" stroke-linecap="round"/>
-      <path d="m100 56 21 8-16 6-12-5Z" fill="#6e9b40"/>
-      <ellipse cx="120" cy="76" rx="14" ry="6" fill="#ed8b56" transform="rotate(-12 120 76)"/>
-      <path d="m109 74 16 4m-11-7 16 4" stroke="#ffd8a5" stroke-width="2"/>
-      <ellipse cx="79" cy="80" rx="12" ry="5" fill="#fffaf0"/><ellipse cx="79" cy="80" rx="5" ry="3" fill="#c64a39"/>
-      <g class="bento-opening-lid"><path d="m14 57 77-28 77 29v15L91 101 14 72Z" fill="#c94938" stroke="#4d2821" stroke-width="4" stroke-linejoin="round"/><path d="m14 57 77-28 77 29-77 29Z" fill="#df6750"/><path d="m34 57 57-20 56 21-56 20Z" fill="#ac332b" stroke="#f0a577" stroke-width="2"/><path d="m72 57 19-7 19 7-19 8Z" fill="#f4d7a0"/></g>
+    <svg class="bento-opening-art" viewBox="0 0 270 220" fill="none">
+      <defs>
+        <linearGradient id="bento-lacquer" x1="30" y1="90" x2="220" y2="175" gradientUnits="userSpaceOnUse"><stop stop-color="#45372e"/><stop offset="1" stop-color="#181e21"/></linearGradient>
+        <linearGradient id="bento-rice" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffef6"/><stop offset="1" stop-color="#e8dcc0"/></linearGradient>
+      </defs>
+      <ellipse cx="135" cy="185" rx="109" ry="17" fill="#634027" opacity=".17"/>
+      <path d="M24 82 147 39 246 77v53q0 9-10 13l-109 39q-10 4-20 0l-74-28q-9-4-9-12Z" fill="url(#bento-lacquer)" stroke="#29221f" stroke-width="3" stroke-linejoin="round"/>
+      <path d="m27 104 88 33 128-46v13l-128 46-88-33Z" style="fill:var(--bento-trim,#d7533e)"/>
+      <path d="m115 136 128-46v40q0 8-10 12l-108 39-10 1Z" fill="#121c21" opacity=".6"/>
+      <path d="m22 78 124-43q6-2 11 0l89 34q8 3 0 8l-125 45q-7 3-13 0L22 89q-10-5 0-11Z" style="fill:var(--bento-trim,#d7533e)" stroke="#402c24" stroke-width="3"/>
+      <path d="m32 82 119-41 86 33-119 43Z" fill="#edcf94" stroke="#a86c3b" stroke-width="2"/>
+      <path d="m40 82 58-20 36 14-58 21Z" fill="#faf3dc"/>
+      <path d="m104 60 46-16 33 13-46 17Z" fill="#faf3dc"/>
+      <path d="m82 100 55-20 38 15-56 20Z" fill="#faf3dc"/>
+      <path d="m143 78 45-17 40 15-46 17Z" fill="#faf3dc"/>
+      <path d="m99 60 83 33M76 99l114-40" stroke="#aa703f" stroke-width="4" stroke-linejoin="round"/>
+      <ellipse cx="71" cy="80" rx="24" ry="10" fill="url(#bento-rice)" transform="rotate(-18 71 80)"/>
+      <ellipse cx="68" cy="77" rx="7" ry="4" fill="#ca3934"/>
+      <path d="m51 80 4-2m4 8 4-2m10-1 4-2m3-6 3-2m-19 2 3-1" stroke="#d8cdb1" stroke-width="2" stroke-linecap="round"/>
+      <g transform="rotate(-18 143 60)"><rect x="121" y="53" width="42" height="14" rx="5" fill="#eb995d"/><path d="m125 54 8 12m1-12 8 12m1-12 8 12m1-12 7 10" stroke="#ffdab0" stroke-width="2"/></g>
+      <g transform="rotate(-18 119 99)"><rect x="101" y="93" width="36" height="14" rx="3" fill="#efbd39"/><path d="M113 94v12m12-12v12" stroke="#d58b24" stroke-width="2"/><path d="M103 94h32" stroke="#fff0a3" stroke-width="2"/></g>
+      <g fill="#4f863e" stroke="#376536" stroke-width="1.5"><circle cx="185" cy="75" r="8"/><circle cx="198" cy="73" r="8"/><circle cx="191" cy="66" r="9"/></g>
+      <path d="m187 79 6-6 5 5" stroke="#a0b866" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="209" cy="81" rx="8" ry="4" fill="#e98b88" transform="rotate(-18 209 81)"/><ellipse cx="207" cy="78" rx="8" ry="4" fill="#f2b6a3" transform="rotate(-18 207 78)"/>
+      <path d="m40 159 116 33M39 166l113 33" stroke="#6b4127" stroke-width="5" stroke-linecap="round"/><path d="m42 158 112 32M42 165l108 32" stroke="#d6a161" stroke-width="2" stroke-linecap="round"/>
+      <g class="bento-opening-lid">
+        <path d="m24 65 122-43q6-2 12 0l87 33v15l-123 45q-7 3-14 0L24 83Z" fill="#482b25" stroke="#35251f" stroke-width="3" stroke-linejoin="round"/>
+        <path d="m24 65 122-43q6-2 12 0l87 33-123 46q-7 3-14 0Z" style="fill:var(--bento-trim,#d7533e)" stroke="#f0b37d" stroke-width="2"/>
+        <path d="m43 64 108-37 77 29-108 39Z" fill="#712e2a" opacity=".5"/>
+        <path d="m60 64 91-31 60 23-91 32Z" stroke="#f3cf91" stroke-width="1.5" opacity=".8"/>
+        <path d="m109 59 26-9 20 8-26 9Z" fill="#f3cf91"/><path d="m121 57 9-3 8 3-9 4Z" fill="#be5b41"/>
+      </g>
     </svg><span class="bento-opening-remaining"></span></div>
     <div class="bento-opening-cards"></div><p class="bento-opening-announcement sr-only" role="status" aria-live="polite"></p>`;
   document.body.appendChild(root);
@@ -65,7 +86,7 @@
   const rarityNames = {rare:'Rare', epic:'Epic', legendary:'Legendary', mythic:'Mythic'};
   let soundStops = [];
   const cue = name => { const stop = window.GameSfx?.play(name); if (typeof stop === "function") soundStops.push(stop); };
-  let previousBox = -1, previousRevealed = 0, previousVisible = 0, previousFocus = null, inerted = [];
+  let initialized = false, previousRevealed = 0, previousFocus = null, inerted = [];
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
   const controller = createController(state => {
     if (state.phase === 'closed') {
@@ -74,7 +95,7 @@
       window.GameSfx?.setPackOpening?.(false, 'bento');
       window.GameMusic?.setPackOpening?.(false);
       for (const [element, value] of inerted) element.inert = value;
-      inerted = []; previousBox = -1;
+      inerted = []; initialized = false;
       if (previousFocus?.isConnected) previousFocus.focus({preventScroll:true});
       else document.getElementById('shop-close')?.focus({preventScroll:true});
       return;
@@ -88,40 +109,57 @@
       for (const [element] of inerted) element.inert = true;
       root.hidden = false; root.focus({preventScroll:true});
     }
-    if (previousBox !== state.boxIndex) {
-      previousBox = state.boxIndex; previousRevealed = 0; previousVisible = 0;
+    if (!initialized) {
+      initialized = true; previousRevealed = 0;
       cards.replaceChildren();
       cue('bento-reference-opening');
       boxArt.dataset.variant = state.box.type;
-      root.querySelector('.bento-opening-remaining').textContent = String(state.total - state.boxIndex);
-      announcement.textContent = `Opening Bento Box ${state.boxIndex + 1} of ${state.total}.`;
+      root.querySelector('.bento-opening-remaining').textContent = String(state.total);
+      announcement.textContent = `Opening ${state.total} Bento ${state.total === 1 ? "Box" : "Boxes"}: ${state.box.foods.length} foods, least rare first.`;
+      const columns = Math.min(5, state.box.foods.length);
+      cards.style.setProperty('--bento-columns', String(columns));
+      cards.style.setProperty('--bento-rows', String(Math.ceil(state.box.foods.length / columns)));
+      cards.style.setProperty('--bento-mobile-columns', String(Math.min(3, columns)));
       for (const food of state.box.foods) {
         const card = document.createElement('div'); card.className = 'bento-food-card'; card.hidden = true;
         card.dataset.effect = food.rarity === 'rare' ? 'rare' : 'epic';
         card.dataset.rarity = food.rarity;
+        card.dataset.variant = food.variant;
         card.innerHTML = `<div class="bento-food-flight"><div class="bento-food-flip"><div class="bento-food-back"></div><div class="bento-food-front" aria-hidden="true"><strong class="bento-food-name"></strong><span class="bento-food-art" aria-hidden="true"></span><span class="bento-food-odds"></span></div></div><span class="bento-food-rarity"></span></div>`;
         card.querySelector('.bento-food-name').textContent = food.name;
-        card.querySelector('.bento-food-art').textContent = food.emoji || '🍱';
+        const art = card.querySelector('.bento-food-art');
+        const sparkleClass = food.variant === 'gold' ? ' food-icon-golden' : food.variant === 'rainbow' ? ' food-icon-rainbow' : '';
+        art.className = 'bento-food-art food-icon' + sparkleClass;
+        art.innerHTML = '<span class="food-icon-emoji"></span>' + (sparkleClass ? `<span class="food-icon-sparkles">${'<span class="food-icon-sparkle">✦</span>'.repeat(6)}</span>` : '');
+        art.querySelector('.food-icon-emoji').textContent = food.emoji || '🍱';
         card.querySelector('.bento-food-odds').textContent = Number.isFinite(food.odds) ? `1 in ${food.odds.toLocaleString()}` : '';
         card.querySelector('.bento-food-rarity').textContent = rarityNames[food.rarity];
         card.setAttribute('aria-label', 'Unrevealed food'); cards.appendChild(card);
       }
     }
     root.dataset.phase = state.phase;
-    boxArt.classList.toggle('is-opening', state.phase === 'opening' || state.phase === 'back');
+    boxArt.classList.toggle('is-opening', state.phase !== 'closed');
     [...cards.children].forEach((card, index) => {
       card.hidden = index >= state.visible;
-      card.style.setProperty('--card-position', String(index - (state.visible - 1) / 2));
+      card.style.setProperty('--deal-index', String(index));
       card.classList.toggle('is-revealed', index < state.revealed);
-      card.classList.toggle('is-charging', index === state.visible - 1 && state.phase === 'back');
+      card.classList.toggle('is-charging', index === state.revealed && state.phase === 'back');
       card.querySelector('.bento-food-front').setAttribute('aria-hidden', String(index >= state.revealed));
       if (index < state.revealed) card.setAttribute('aria-label', `${state.box.foods[index].name}, ${rarityNames[state.box.foods[index].rarity]}`);
     });
-    if (state.visible > previousVisible) { cue(state.box.foods[state.visible - 1].rarity === 'rare' ? 'bento-reference-rare' : 'bento-reference-epic'); previousVisible = state.visible; }
+    if (state.phase === 'back') {
+      cue(state.box.foods[state.revealed].rarity === 'rare' ? 'bento-reference-rare' : 'bento-reference-epic');
+      const activeCard = cards.children[state.revealed];
+      const viewport = cards.getBoundingClientRect?.(), bounds = activeCard?.getBoundingClientRect?.();
+      if (viewport && bounds && (bounds.bottom > viewport.bottom || bounds.top < viewport.top)) activeCard.scrollIntoView({block:'nearest', behavior:reducedMotion ? 'instant' : 'smooth'});
+    }
     if (state.revealed > previousRevealed) {
       const food = state.box.foods[state.revealed - 1];
       announcement.textContent = `${food.name}, ${rarityNames[food.rarity]}.`;
       previousRevealed = state.revealed;
+      const activeCard = cards.children[state.revealed - 1];
+      const viewport = cards.getBoundingClientRect?.(), bounds = activeCard?.getBoundingClientRect?.();
+      if (viewport && bounds && (bounds.bottom > viewport.bottom || bounds.top < viewport.top)) activeCard.scrollIntoView({block:'nearest', behavior:reducedMotion ? 'instant' : 'smooth'});
     }
   }, {reducedMotion});
   root.addEventListener('click', () => { if (controller.snapshot().phase === 'complete') controller.close(); });

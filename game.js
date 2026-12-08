@@ -3832,7 +3832,7 @@
       const type = save.bento.readyTypes.shift();
       const foods = grantBentoContents(type);
       gained.push(...foods);
-      openingBoxes.push({type: type || "normal", foods: foods.map(name => ({name, emoji:tierByName[name].emoji, rarity:tierByName[name].rarity, odds:tierByName[name].odds}))});
+      openingBoxes.push({type: type || "normal", foods: foods.map(name => ({name, emoji:tierByName[name].emoji, rarity:tierByName[name].rarity, odds:tierByName[name].odds, variant:tierByName[name].isShiny ? "rainbow" : tierByName[name].isGolden ? "gold" : "normal"}))});
       save.bento.ready -= 1;
     }
     persistSave();

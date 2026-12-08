@@ -1924,15 +1924,15 @@ h1 {
 /* Bento reveal: a quiet brown stage, with one emerging food card at a time. */
 .bento-opening[hidden], .bento-food-card[hidden] { display: none; }
 .bento-opening { position: fixed; inset: 0; z-index: 3000; overflow: hidden; background: #facd91; color: #4a2a1c; isolation: isolate; outline: none; }
-.bento-opening-box { position: absolute; left: max(18px, 4vw); top: max(16px, 7vh); width: clamp(76px, 11vw, 144px); }
+.bento-opening-box { --bento-trim: #d7533e; position: absolute; left: max(12px, 3vw); top: max(10px, 2vh); width: clamp(112px, 15vw, 190px); }
 .bento-opening-art { display: block; width: 100%; overflow: visible; }
-.bento-opening-lid { transform-origin: 92px 45px; transition: transform .5s ease; }
-.bento-opening-box.is-opening .bento-opening-lid { transform: translateY(-18px) rotate(-9deg); }
-.bento-opening-box[data-variant="gold"] .bento-opening-art { filter: sepia(.7) saturate(1.6); }
-.bento-opening-box[data-variant="rainbow"] .bento-opening-art { filter: hue-rotate(240deg) saturate(1.3); }
-.bento-opening-remaining { position: absolute; right: 0; bottom: -5px; min-width: 27px; padding: 1px 7px; border: 3px solid #663a20; border-radius: 50%; background: #fff0c6; font: 800 1rem 'Nunito', sans-serif; text-align: center; }
-.bento-opening-cards { --card-width: clamp(86px, 12vw, 156px); --card-gap: clamp(14px, 2.4vw, 32px); position: absolute; inset: 21% 0 0; perspective: 1000px; }
-.bento-food-card { --card-ink: #1267b8; --card-fill: #368fe8; position: absolute; left: calc(50% - var(--card-width) / 2); width: var(--card-width); transform: translateX(calc(var(--card-position) * (var(--card-width) + var(--card-gap)))); transition: transform .5s cubic-bezier(.2,.8,.2,1); }
+.bento-opening-lid { transform-origin: 147px 30px; transition: transform .85s cubic-bezier(.2,.8,.2,1), opacity .7s ease; }
+.bento-opening-box.is-opening .bento-opening-lid { transform: translate(2px,-37px) rotate(-18deg) scale(.88); opacity: .85; }
+.bento-opening-box[data-variant="gold"] { --bento-trim: #ddb347; }
+.bento-opening-box[data-variant="rainbow"] { --bento-trim: #9c7bd7; }
+.bento-opening-remaining { position: absolute; right: 0; bottom: 9px; min-width: 27px; padding: 1px 7px; border: 3px solid #663a20; border-radius: 50%; background: #fff0c6; font: 800 1rem 'Nunito', sans-serif; text-align: center; }
+.bento-opening-cards { --bento-card-width: clamp(96px, calc((68dvh - 64px) / (var(--bento-rows, 1) * 1.45)), 156px); position: absolute; top: 25%; bottom: 16px; left: 50%; transform: translateX(-50%); width: min(calc(100% - 24px), calc(var(--bento-columns, 3) * var(--bento-card-width) + (var(--bento-columns, 3) - 1) * 18px + 16px)); display: grid; grid-template-columns: repeat(var(--bento-columns, 3), minmax(0, 1fr)); gap: 18px; padding: 10px 8px 24px; align-content: start; perspective: 1000px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.bento-food-card { --card-ink: #1267b8; --card-fill: #368fe8; min-width: 0; container-type: inline-size; }
 .bento-food-card[data-effect="epic"] { --card-ink: #810fbb; --card-fill: #b737ec; }
 .bento-food-card[data-rarity="legendary"] { --card-ink: #b87914; --card-fill: #f3c73b; }
 .bento-food-card[data-rarity="mythic"] { --card-ink: #a3212a; --card-fill: #e7444b; }
@@ -1943,13 +1943,13 @@ h1 {
 .bento-food-front { transform: rotateY(180deg); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 6% 4%; }
 .bento-food-card.is-revealed .bento-food-flip { transform: rotateY(180deg); }
 .bento-food-card.is-charging .bento-food-back { animation: bento-card-charge .46s ease-in-out infinite alternate; }
-.bento-food-name { color: #fff5c3; text-align: center; font: 700 clamp(11px, 1.3vw, 17px) 'Fredoka', sans-serif; line-height: 1.15; overflow-wrap: anywhere; text-shadow: 0 1px 1px #3a194e; }
-.bento-food-art { font-size: clamp(40px, 6vw, 78px); line-height: 1; }
-.bento-food-odds { color: #fff5db; font: 800 clamp(10px, 1vw, 13px) 'Nunito', sans-serif; text-align: center; }
-.bento-food-rarity { display: block; margin-top: 9px; opacity: 0; text-align: center; color: #55351d; font: 800 clamp(12px, 1.3vw, 17px) 'Nunito', sans-serif; transition: opacity .25s .2s; }
+.bento-food-name { color: #fff5c3; text-align: center; font: 700 clamp(11px, 11cqw, 17px) 'Fredoka', sans-serif; line-height: 1.15; overflow-wrap: anywhere; text-shadow: 0 1px 1px #3a194e; }
+.bento-food-art { flex-shrink: 0; font-size: clamp(38px, 50cqw, 78px); line-height: 1; }
+.bento-food-odds { color: #fff5db; font: 800 clamp(9px, 9cqw, 13px) 'Nunito', sans-serif; text-align: center; }
+.bento-food-rarity { display: block; margin-top: 6px; opacity: 0; text-align: center; color: #55351d; font: 800 clamp(12px, 12cqw, 17px) 'Nunito', sans-serif; line-height: 1.2; transition: opacity .25s .2s; }
 .bento-food-card.is-revealed .bento-food-rarity { opacity: 1; }
 .bento-opening-announcement { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @keyframes bento-card-emerge { from { opacity: 0; transform: translate(calc(-45vw + 60px), -55px) scale(.3) rotate(-16deg); } to { opacity: 1; transform: translate(0, 0) scale(1) rotate(0); } }
 @keyframes bento-card-charge { from { filter: brightness(.94); transform: scale(.96) rotate(-2deg); } to { filter: brightness(1.2); transform: scale(1.035) rotate(2deg); } }
-@media (max-width: 540px) and (orientation: portrait) { .bento-opening-cards { inset-block-start: 35%; --card-width: 25vw; --card-gap: 4vw; } .bento-opening-box { width: 90px; } .bento-food-name { font-size: 12px; } .bento-food-art { font-size: 48px; } }
+@media (max-width: 640px) { .bento-opening-cards { top: 24%; width: min(calc(100% - 18px), 460px); grid-template-columns: repeat(var(--bento-mobile-columns, 3), minmax(0, 1fr)); gap: 12px; } .bento-opening-box { width: 122px; } .bento-food-name { font-size: 12px; } .bento-food-art { flex-shrink: 0; font-size: 48px; } }
 @media (prefers-reduced-motion: reduce) { .bento-opening *, .bento-opening *::before, .bento-opening *::after { animation: none !important; transition: none !important; } }
