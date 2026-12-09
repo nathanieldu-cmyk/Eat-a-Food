@@ -1,4 +1,4 @@
-Bento opening effects extracted from the user-supplied screen recording, Dec 2026.
-Opening: 5.87–7.32 s; Rare: 7.32–8.82 s; Epic: 8.82–10.82 s.
-Rare and Epic clips preserve the recorded deal/reveal sequence. Legendary and Mythic reuse Epic.
-Only short boundary fades are applied to prevent clicks; no synthesized layers are added.
+Bento effects from the user-supplied recording; baseline downloaded from the live website Dec 9, 2026.
+Live Rare SHA256: be4143344b9ec17fb2df63539d723ac246c4f3bc440038021e5ebbced5736b08
+Live Epic SHA256: 34d8ac6e5919354aae0cb4ae886f081b0e905d76939c874b8a2caf46ce029d1d
+Revision 7: clean the actual live clips using quiet-section noise profiles, sustained spectral attenuation, smooth gain masks, gentle rumble/hiss filtering and 80 ms boundary fades. Quiet-section noise reduced by approximately 20 dB. Original durations (Rare 1.5 s, Epic 2 s), pitch and pacing preserved. No stretching, synthesized sustain, repeats or replacement effects. Legendary and Mythic share Epic. Opening clip unchanged. Game music stays paused throughout openings.

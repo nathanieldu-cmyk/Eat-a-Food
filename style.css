@@ -1953,3 +1953,6 @@ h1 {
 @keyframes bento-card-charge { from { filter: brightness(.94); transform: scale(.96) rotate(-2deg); } to { filter: brightness(1.2); transform: scale(1.035) rotate(2deg); } }
 @media (max-width: 640px) { .bento-opening-cards { top: 24%; width: min(calc(100% - 18px), 460px); grid-template-columns: repeat(var(--bento-mobile-columns, 3), minmax(0, 1fr)); gap: 12px; } .bento-opening-box { width: 122px; } .bento-food-name { font-size: 12px; } .bento-food-art { flex-shrink: 0; font-size: 48px; } }
 @media (prefers-reduced-motion: reduce) { .bento-opening *, .bento-opening *::before, .bento-opening *::after { animation: none !important; transition: none !important; } }
+
+.bento-food-quantity { position: absolute; right: -8px; top: -10px; z-index: 4; display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 2px solid #674126; border-radius: 999px; background: #fff1cb; color: #4a2a1c; font: 800 13px 'Nunito', sans-serif; font-variant-numeric: tabular-nums; line-height: 1; pointer-events: none; }
+.bento-food-quantity[hidden] { display: none; }

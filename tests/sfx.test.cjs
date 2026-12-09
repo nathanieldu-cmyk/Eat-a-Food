@@ -311,3 +311,17 @@ test('Bento samples come from the supplied recording, preload once, respect volu
  await g.api.prepareBento();assert.equal(urls.length,3);const before=ctx.voices.length;g.api.play('collect');assert.equal(ctx.voices.length,before,'ordinary collection audio is suppressed during opening');g.toggleEffects();g.api.play('bento-reference-rare');assert.equal(ctx.voices.length,before);
  const wave=require('node:fs');for(const name of ['opening','rare','epic']){const data=wave.readFileSync(path.join(root,`audio/bento-reference-${name}.wav`));assert.equal(data.toString('ascii',0,4),'RIFF');assert.ok(data.length>40000);}
 });
+
+test('cleaned live Bento clips preserve duration, audible impacts and quiet noise floors',()=>{
+ const fs=require('node:fs');
+ for(const [name,duration,quietStart,quietEnd] of [['rare',1.5,.03,.3],['epic',2,1.35,1.8]]){
+  const bytes=fs.readFileSync(path.join(root,`audio/bento-reference-${name}.wav`));
+  const rate=bytes.readUInt32LE(24),pcm=bytes.subarray(44);
+  assert.equal(pcm.length/2/rate,duration);
+  let peak=0;for(let i=0;i<pcm.length;i+=2)peak=Math.max(peak,Math.abs(pcm.readInt16LE(i)));
+  assert.ok(peak>25000 && peak<31000,'original impact remains audible without clipping');
+  let power=0,count=0;for(let i=Math.round(quietStart*rate);i<Math.round(quietEnd*rate);i++){power+=pcm.readInt16LE(i*2)**2;count++;}
+  assert.ok(Math.sqrt(power/count)<160,'recorded background noise stays suppressed');
+  assert.equal(pcm.readInt16LE(pcm.length-2),0,'clip fades to silence without an edge click');
+ }
+});

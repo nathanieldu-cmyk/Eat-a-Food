@@ -1,8 +1,9 @@
 (() => {
+  // Keep the live website’s original card timing.
+  const flipDelayMs = rarity => rarity === 'rare' ? 1050 : 1550;
   function createController(onChange, {schedule = setTimeout, cancel = clearTimeout, reducedMotion = false} = {}) {
     let box = null, total = 0, visible = 0, revealed = 0, phase = 'closed', generation = 0;
     const rarityOrder = ['rare', 'epic', 'legendary', 'mythic'];
-    const effectFor = food => food.rarity === 'rare' ? 'rare' : 'epic';
     const timers = new Set();
     const snapshot = () => ({phase, total, box, visible, revealed});
     const emit = () => onChange(snapshot());
@@ -21,7 +22,7 @@
     }
     function nextCard() {
       visible = revealed + 1; phase = 'back'; emit();
-      later(effectFor(box.foods[revealed]) === 'rare' ? 1050 : 1550, revealCard);
+      later(flipDelayMs(box.foods[revealed].rarity), revealCard);
     }
     return {
       show(batch) {
@@ -30,8 +31,16 @@
             typeof food.name === 'string' && ['rare', 'epic', 'legendary', 'mythic'].includes(food.rarity)))) return false;
         total = batch.length;
         const variantOrder = ['normal', 'gold', 'rainbow'];
+        const grouped = new Map();
+        for (const item of batch) for (const food of item.foods) {
+          const variant = variantOrder.includes(food.variant) ? food.variant : item.type;
+          const key = JSON.stringify([food.name, food.rarity, variant]);
+          const existing = grouped.get(key);
+          if (existing) existing.count++;
+          else grouped.set(key, {...food, variant, count:1});
+        }
         box = {type:batch.reduce((type, item) => variantOrder.indexOf(item.type) > variantOrder.indexOf(type) ? item.type : type, 'normal'),
-          foods:batch.flatMap(item => item.foods.map(food => ({...food, variant:variantOrder.includes(food.variant) ? food.variant : item.type}))).sort((a,b) =>
+          foodCount:batch.length * 3, foods:[...grouped.values()].sort((a,b) =>
             rarityOrder.indexOf(a.rarity) - rarityOrder.indexOf(b.rarity) ||
             (Number.isFinite(a.odds) ? a.odds : 0) - (Number.isFinite(b.odds) ? b.odds : 0))};
         generation++; visible = 0; revealed = 0; phase = 'opening'; emit(); later(1450, nextCard); return true;
@@ -85,7 +94,7 @@
   const announcement = root.querySelector('.bento-opening-announcement');
   const rarityNames = {rare:'Rare', epic:'Epic', legendary:'Legendary', mythic:'Mythic'};
   let soundStops = [];
-  const cue = name => { const stop = window.GameSfx?.play(name); if (typeof stop === "function") soundStops.push(stop); };
+  const cue = (name, delay = 0) => { const stop = window.GameSfx?.play(name, delay); if (typeof stop === "function") soundStops.push(stop); };
   let initialized = false, previousRevealed = 0, previousFocus = null, inerted = [];
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
   const controller = createController(state => {
@@ -115,7 +124,7 @@
       cue('bento-reference-opening');
       boxArt.dataset.variant = state.box.type;
       root.querySelector('.bento-opening-remaining').textContent = String(state.total);
-      announcement.textContent = `Opening ${state.total} Bento ${state.total === 1 ? "Box" : "Boxes"}: ${state.box.foods.length} foods, least rare first.`;
+      announcement.textContent = `Opening ${state.total} Bento ${state.total === 1 ? "Box" : "Boxes"}: ${state.box.foodCount} foods, least rare first.`;
       const columns = Math.min(5, state.box.foods.length);
       cards.style.setProperty('--bento-columns', String(columns));
       cards.style.setProperty('--bento-rows', String(Math.ceil(state.box.foods.length / columns)));
@@ -125,8 +134,11 @@
         card.dataset.effect = food.rarity === 'rare' ? 'rare' : 'epic';
         card.dataset.rarity = food.rarity;
         card.dataset.variant = food.variant;
-        card.innerHTML = `<div class="bento-food-flight"><div class="bento-food-flip"><div class="bento-food-back"></div><div class="bento-food-front" aria-hidden="true"><strong class="bento-food-name"></strong><span class="bento-food-art" aria-hidden="true"></span><span class="bento-food-odds"></span></div></div><span class="bento-food-rarity"></span></div>`;
+        card.innerHTML = `<div class="bento-food-flight"><div class="bento-food-flip"><div class="bento-food-back"></div><div class="bento-food-front" aria-hidden="true"><span class="bento-food-quantity" hidden></span><strong class="bento-food-name"></strong><span class="bento-food-art" aria-hidden="true"></span><span class="bento-food-odds"></span></div></div><span class="bento-food-rarity"></span></div>`;
         card.querySelector('.bento-food-name').textContent = food.name;
+        const quantity = card.querySelector('.bento-food-quantity');
+        quantity.hidden = food.count <= 1;
+        quantity.textContent = `×${food.count}`;
         const art = card.querySelector('.bento-food-art');
         const sparkleClass = food.variant === 'gold' ? ' food-icon-golden' : food.variant === 'rainbow' ? ' food-icon-rainbow' : '';
         art.className = 'bento-food-art food-icon' + sparkleClass;
@@ -145,17 +157,18 @@
       card.classList.toggle('is-revealed', index < state.revealed);
       card.classList.toggle('is-charging', index === state.revealed && state.phase === 'back');
       card.querySelector('.bento-food-front').setAttribute('aria-hidden', String(index >= state.revealed));
-      if (index < state.revealed) card.setAttribute('aria-label', `${state.box.foods[index].name}, ${rarityNames[state.box.foods[index].rarity]}`);
+      if (index < state.revealed) card.setAttribute('aria-label', `${state.box.foods[index].name}, ${rarityNames[state.box.foods[index].rarity]}${state.box.foods[index].count > 1 ? ', quantity ' + state.box.foods[index].count : ''}`);
     });
     if (state.phase === 'back') {
-      cue(state.box.foods[state.revealed].rarity === 'rare' ? 'bento-reference-rare' : 'bento-reference-epic');
+      const rarity = state.box.foods[state.revealed].rarity;
+      cue(rarity === 'rare' ? 'bento-reference-rare' : 'bento-reference-epic');
       const activeCard = cards.children[state.revealed];
       const viewport = cards.getBoundingClientRect?.(), bounds = activeCard?.getBoundingClientRect?.();
       if (viewport && bounds && (bounds.bottom > viewport.bottom || bounds.top < viewport.top)) activeCard.scrollIntoView({block:'nearest', behavior:reducedMotion ? 'instant' : 'smooth'});
     }
     if (state.revealed > previousRevealed) {
       const food = state.box.foods[state.revealed - 1];
-      announcement.textContent = `${food.name}, ${rarityNames[food.rarity]}.`;
+      announcement.textContent = `${food.name}, ${rarityNames[food.rarity]}${food.count > 1 ? ", quantity " + food.count : ""}.`;
       previousRevealed = state.revealed;
       const activeCard = cards.children[state.revealed - 1];
       const viewport = cards.getBoundingClientRect?.(), bounds = activeCard?.getBoundingClientRect?.();

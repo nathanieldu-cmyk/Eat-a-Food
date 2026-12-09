@@ -29,7 +29,7 @@
   const lastOrb = new Map();
   let context = null, masterGain = null, noiseBuffer = null;
   const mythicSample = {url:'audio/relic-mythic-continuous.wav?v=10', buffer:null, promise:null};
-  const bentoSamples = Object.fromEntries(['opening','rare','epic'].map(name => [name, {url:`audio/bento-reference-${name}.wav?v=1`,buffer:null,promise:null}]));
+  const bentoSamples = Object.fromEntries(['opening','rare','epic'].map(name => [name, {url:`audio/bento-reference-${name}.wav?v=7`,buffer:null,promise:null}]));
   const mythicImpactOffset = 2.3;
   let mythicVoice = null, secretVoice = null;
   const secretSample = {url:'audio/relic-secret-synced.wav?v=5', buffer:null, promise:null};
