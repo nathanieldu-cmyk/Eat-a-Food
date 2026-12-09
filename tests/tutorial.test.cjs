@@ -35,7 +35,7 @@ test('first-time tutorial follows actual play and menu actions through the exact
  g.open('shop-modal');until(g,'bento');assert.match(g.node('.tutorial-copy').textContent,/3 foods and \+5% luck/);
  g.next();until(g,'potions');assert.match(g.node('.tutorial-copy').textContent,/2,000 diamonds/);
  g.next();until(g,'close-shop');g.close('shop-modal');until(g,'craft');g.open('craft-modal');until(g,'craft-info');
- assert.match(g.node('.tutorial-copy').textContent,/50 matching foods/);g.next();until(g,'close-craft');g.close('craft-modal');until(g,'multiplayer');
+ assert.match(g.node('.tutorial-copy').textContent,/20 matching foods/);g.next();until(g,'close-craft');g.close('craft-modal');until(g,'multiplayer');
  g.open('multi-modal');until(g,'multiplayer-info');assert.match(g.node('.tutorial-copy').textContent,/Create a room/);
  g.next();until(g,'finish');assert.equal(g.node('h2').textContent,'Continue collecting new foods');assert.equal(g.node('#multi-modal').classList.contains('hidden'),true);
  g.next();assert.equal(g.state.step,'done');assert.equal(g.stopped(),true);assert.equal(g.node('root').removed,true);

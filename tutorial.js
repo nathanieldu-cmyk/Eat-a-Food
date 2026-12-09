@@ -44,7 +44,7 @@
     potions: {title: 'Scroll down to potions', text: 'Scroll down in the shop. Gold potions cost 2,000 diamonds, Rainbow 5,000, and Shadow 10,000. Each lasts 5 minutes and can upgrade foods you earn. Buy one, then press Use.', target: '#shop-list', next: 'close-shop', requireVisible: true},
     'close-shop': {title: 'Leave the shop', text: 'Close Shop. Next, let’s see crafting.', target: '#shop-close'},
     craft: {title: 'Open crafting', text: 'Open Craft to see how food upgrades work.', target: '#craft-btn', overlayTarget: '#overlay-craft-btn'},
-    'craft-info': {title: 'Upgrade your foods', text: 'Combine 50 matching foods for 1 Golden. Combine 50 matching Goldens for 1 Rainbow, then 50 matching Rainbows for 1 Shadow. Each upgrade makes your food stronger.', target: '#craft-list', next: 'close-craft'},
+    'craft-info': {title: 'Upgrade your foods', text: 'Combine 20 matching foods for 1 Golden. Combine 20 matching Goldens for 1 Rainbow, then 20 matching Rainbows for 1 Shadow. Each upgrade makes your food stronger.', target: '#craft-list', next: 'close-craft'},
     'close-craft': {title: 'Back to the lobby', text: 'Close Craft to learn about playing with friends.', target: '#craft-close'},
     multiplayer: {title: 'Play with friends', text: 'Open Multiplayer to see how to invite a friend.', target: '#multi-btn'},
     'multiplayer-info': {title: 'Multiplayer', text: 'Create a room and share its code with friends. To join a friend, enter their code and press Join. You can keep collecting foods together!', target: '#multi-setup', next: 'finish'},

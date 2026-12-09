@@ -278,7 +278,7 @@
     return SPRINKLE_TYPES.find((type) => type.key === key);
   }
 
-  const CRAFT_COST = 50;
+  const CRAFT_COST = 20;
 
   // 1.5× of a two-decimal stat, rounded half up. Plain toFixed drifts by 0.01
   // on values like 0.91 × 1.5.
@@ -3358,7 +3358,7 @@
       ? `Craft All (${parts.join(", ")})`
       : `Craft All (need ${CRAFT_COST})`;
     craftAllBtn.disabled = state.running || parts.length === 0;
-    craftAllBtn.title = `50 of a food → 1 Golden. 50 Goldens → 1 Rainbow. 50 Rainbows → 1 Shadow.`;
+    craftAllBtn.title = `${CRAFT_COST} of a food → 1 Golden. ${CRAFT_COST} Goldens → 1 Rainbow. ${CRAFT_COST} Rainbows → 1 Shadow.`;
     craftAllBtn.addEventListener("click", () => {
       const scrollTop = craftListEl.scrollTop;
       const beforeTypes = ownedTypeCount();
@@ -3494,7 +3494,7 @@
       }
     }
     if (!rows.length) {
-      craftListEl.innerHTML = `<div class="inv-empty">No foods to combine yet. Bank foods from a run, then bring 50 of one here.</div>`;
+      craftListEl.innerHTML = `<div class="inv-empty">No foods to combine yet. Bank foods from a run, then bring ${CRAFT_COST} of one here.</div>`;
       return;
     }
     for (const tier of rows) {
