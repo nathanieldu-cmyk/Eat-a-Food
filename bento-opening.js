@@ -88,10 +88,11 @@
         <path d="m109 59 26-9 20 8-26 9Z" fill="#f3cf91"/><path d="m121 57 9-3 8 3-9 4Z" fill="#be5b41"/>
       </g>
     </svg><span class="bento-opening-remaining"></span></div>
-    <div class="bento-opening-cards"></div><p class="bento-opening-announcement sr-only" role="status" aria-live="polite"></p>`;
+    <div class="bento-opening-cards"></div><button type="button" class="bento-opening-skip">Skip Reveal</button><p class="bento-opening-announcement sr-only" role="status" aria-live="polite"></p>`;
   document.body.appendChild(root);
   const cards = root.querySelector('.bento-opening-cards'), boxArt = root.querySelector('.bento-opening-box');
   const announcement = root.querySelector('.bento-opening-announcement');
+  const skipButton = root.querySelector('.bento-opening-skip');
   const rarityNames = {rare:'Rare', epic:'Epic', legendary:'Legendary', mythic:'Mythic'};
   let soundStops = [];
   const cue = (name, delay = 0) => { const stop = window.GameSfx?.play(name, delay); if (typeof stop === "function") soundStops.push(stop); };
@@ -175,12 +176,14 @@
       if (viewport && bounds && (bounds.bottom > viewport.bottom || bounds.top < viewport.top)) activeCard.scrollIntoView({block:'nearest', behavior:reducedMotion ? 'instant' : 'smooth'});
     }
   }, {reducedMotion});
+  // Rewards are already saved before the animation opens; skipping only closes it.
+  skipButton.addEventListener('click', event => { event.stopPropagation(); controller.close(); });
   root.addEventListener('click', () => { if (controller.snapshot().phase === 'complete') controller.close(); });
   window.addEventListener('keydown', event => {
     if (!controller.isOpen()) return;
     event.stopImmediatePropagation();
     if (event.key === 'Escape') { event.preventDefault(); controller.close(); }
-    if (event.key === 'Tab') { event.preventDefault(); root.focus(); }
+    if (event.key === 'Tab') { event.preventDefault(); skipButton.focus(); }
   }, true);
   window.GameBentoOpening = {show:controller.show, close:controller.close, isOpen:controller.isOpen};
 })();

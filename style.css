@@ -1931,7 +1931,7 @@ h1 {
 .bento-opening-box[data-variant="gold"] { --bento-trim: #ddb347; }
 .bento-opening-box[data-variant="rainbow"] { --bento-trim: #9c7bd7; }
 .bento-opening-remaining { position: absolute; right: 0; bottom: 9px; min-width: 27px; padding: 1px 7px; border: 3px solid #663a20; border-radius: 50%; background: #fff0c6; font: 800 1rem 'Nunito', sans-serif; text-align: center; }
-.bento-opening-cards { --bento-card-width: clamp(96px, calc((68dvh - 64px) / (var(--bento-rows, 1) * 1.45)), 156px); position: absolute; top: 25%; bottom: 16px; left: 50%; transform: translateX(-50%); width: min(calc(100% - 24px), calc(var(--bento-columns, 3) * var(--bento-card-width) + (var(--bento-columns, 3) - 1) * 18px + 16px)); display: grid; grid-template-columns: repeat(var(--bento-columns, 3), minmax(0, 1fr)); gap: 18px; padding: 10px 8px 24px; align-content: start; perspective: 1000px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.bento-opening-cards { --bento-card-width: clamp(96px, calc((68dvh - 64px) / (var(--bento-rows, 1) * 1.45)), 156px); position: absolute; top: 25%; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: min(calc(100% - 24px), calc(var(--bento-columns, 3) * var(--bento-card-width) + (var(--bento-columns, 3) - 1) * 18px + 16px)); display: grid; grid-template-columns: repeat(var(--bento-columns, 3), minmax(0, 1fr)); gap: 18px; padding: 10px 8px 24px; align-content: start; perspective: 1000px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
 .bento-food-card { --card-ink: #1267b8; --card-fill: #368fe8; min-width: 0; container-type: inline-size; }
 .bento-food-card[data-effect="epic"] { --card-ink: #810fbb; --card-fill: #b737ec; }
 .bento-food-card[data-rarity="legendary"] { --card-ink: #b87914; --card-fill: #f3c73b; }
@@ -1956,3 +1956,8 @@ h1 {
 
 .bento-food-quantity { position: absolute; right: -8px; top: -10px; z-index: 4; display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 2px solid #674126; border-radius: 999px; background: #fff1cb; color: #4a2a1c; font: 800 13px 'Nunito', sans-serif; font-variant-numeric: tabular-nums; line-height: 1; pointer-events: none; }
 .bento-food-quantity[hidden] { display: none; }
+
+.bento-opening-skip { position: absolute; z-index: 5; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); min-height: 44px; min-width: 160px; padding: 10px 24px; border: 2px solid #674126; border-radius: 12px; background: #fff1cb; color: #4a2a1c; box-shadow: 0 3px 0 #a57546; font: 800 16px 'Nunito', sans-serif; cursor: pointer; }
+.bento-opening-skip:hover { background: #fff8e5; }
+.bento-opening-skip:focus-visible { outline: 3px solid #4a2a1c; outline-offset: 4px; }
+.bento-opening-skip:active { transform: translate(-50%, 2px); box-shadow: 0 1px 0 #a57546; }

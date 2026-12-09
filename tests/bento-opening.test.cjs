@@ -41,7 +41,7 @@ test('actual Bento opening saves all rewards once before animation and removes t
  assert.equal(Object.values(g.save.inventory).reduce((a,b)=>a+b,0),10);assert.equal(g.readStoredSave().bento.opened,3);assert.doesNotMatch(g.elements.get('bento-results').innerHTML,/Luck \+/);g.openBento();assert.equal(g.shown.length,1);assert.equal(g.save.bento.opened,3);
 });
 test('rarities share reveal motion while Legendary and Mythic override the blue and purple backgrounds; no currency controls',()=>{
- assert.match(source,/food.rarity === 'rare' \? 'rare' : 'epic'/);assert.doesNotMatch(source,/<button|diamond|displayedLuckPct/);
+ assert.match(source,/food.rarity === 'rare' \? 'rare' : 'epic'/);assert.doesNotMatch(source,/diamond|displayedLuckPct/);
 });
 
 test('Legendary is yellow and Mythic is red while both retain the Epic animation and sound',()=>{
@@ -59,6 +59,13 @@ test('Bento lifecycle pauses music, plays recorded cues once, cancels them and r
  vm.runInNewContext(source,{document,window,setTimeout:(fn,ms)=>{timers.push(fn);return timers.length;},clearTimeout(){}});
  window.GameBentoOpening.show([box()]);assert.equal(app.inert,true);assert.deepEqual(calls.filter(c=>c[0]==='music'),[['music',true]]);assert.deepEqual(calls.filter(c=>c[0]==='play'),[['play','bento-reference-opening',0]]);
  timers.shift()();assert.equal(calls.at(-1)[1],'bento-reference-rare');while(timers.length)timers.shift()();assert.deepEqual(calls.filter(c=>c[0]==='play').map(c=>c[1]),['bento-reference-opening','bento-reference-rare','bento-reference-epic','bento-reference-epic']);const revealDelays=calls.filter(c=>c[0]==='play').slice(1).map(c=>c[2]);[0,0,0].forEach((expected,i)=>assert.ok(Math.abs(revealDelays[i]-expected)<1e-9,'full recorded sound starts when each card comes out'));assert.equal(app.inert,false);assert.deepEqual(calls.filter(c=>c[0]==='music'),[['music',true],['music',false]]);assert.deepEqual(calls.filter(c=>c[0]==='stop').map(c=>c[1]),['bento-reference-opening','bento-reference-rare','bento-reference-epic','bento-reference-epic']);
+ window.GameBentoOpening.show([box()]);const dialog=body.children.at(-1);let stopped=false;
+ events.keydown({key:'Tab',preventDefault(){},stopImmediatePropagation(){}});assert.equal(active,dialog.querySelector('.bento-opening-skip'),'keyboard can reach Skip Reveal');
+ const playCount=calls.filter(c=>c[0]==='play').length;
+ dialog.querySelector('.bento-opening-skip').click({stopPropagation(){stopped=true;}});
+ assert.equal(stopped,true);assert.equal(window.GameBentoOpening.isOpen(),false);assert.equal(dialog.hidden,true);assert.equal(app.inert,false);assert.equal(active,app);assert.deepEqual(calls.filter(c=>c[0]==='music').at(-1),['music',false]);
+ while(timers.length)timers.shift()();assert.equal(calls.filter(c=>c[0]==='play').length,playCount,'skipped foods cannot play queued sounds');
+
 });
 
 test('fifteen distinct foods still get fifteen separate charge/reveal pairs in sorted order',()=>{
