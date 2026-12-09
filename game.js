@@ -1360,7 +1360,7 @@
   }
 
   function eligibleRunEvent(event, now = Date.now()) {
-    return event && ["double-foods","double-diamonds","bento-frenzy"].includes(event.type) && Number.isFinite(state.runStartedAtEpoch) &&
+    return event && ["double-foods","triple-diamonds","bento-frenzy"].includes(event.type) && Number.isFinite(state.runStartedAtEpoch) &&
       Number.isFinite(event.startsAt) && Number.isFinite(event.endsAt) &&
       event.endsAt > event.startsAt && state.runStartedAtEpoch >= event.startsAt &&
       state.runStartedAtEpoch < event.endsAt && now >= state.runStartedAtEpoch &&
@@ -4482,7 +4482,7 @@
     for (const name of banked) rememberFood(name);
     renderPullResults(banked, seenBefore);
 
-    const baseDiamonds = Array.from({length:earned},(_,i)=>state.foodWeather[i]==="double-diamonds" ? 2 : state.foodWeather[i]==="triple-diamonds"||foodPotionEffects(state.foodPotionEffects[i]).tripleDiamonds ? 3 : 1).reduce((sum,value)=>sum+value,0);
+    const baseDiamonds = Array.from({length:earned},(_,i)=>state.foodWeather[i]==="triple-diamonds"||foodPotionEffects(state.foodPotionEffects[i]).tripleDiamonds ? 3 : 1).reduce((sum,value)=>sum+value,0);
     const diamondReward = window.GameRelics.bankDiamonds(save, baseDiamonds, state.runRelicKey);
     const diamondsEarned = diamondReward.total;
     if (earned > save.bestRun) {

@@ -1,7 +1,7 @@
 (() => {
   const INTERVAL = 30 * 60 * 1000;
   const DURATION = 5 * 60 * 1000;
-  const events = ["double-diamonds","double-foods","bento-frenzy"].map(type => ({type, chance:100 / 3}));
+  const events = ["triple-diamonds","double-foods","bento-frenzy"].map(type => ({type, chance:100 / 3}));
   const types = events.map(event => event.type);
   let personalWeather = null;
   const status = document.getElementById("weather-status");
@@ -82,11 +82,11 @@
       paintedType = visualType;
     }
     if (name) name.textContent = {
-      "double-diamonds": "💎 Double Diamonds", "double-foods": "🍽 Double Foods", "bento-frenzy": "🍱 Bento Frenzy",
+      "triple-diamonds": "💎 Triple Diamonds", "double-foods": "🍽 Double Foods", "bento-frenzy": "🍱 Bento Frenzy",
       clear: "☀ Clear skies",
     }[type];
     if (detail) detail.textContent = {
-      "double-diamonds": "2× diamonds from eligible run foods",
+      "triple-diamonds": "3× diamonds from eligible run foods",
       "double-foods": "Two independent rolls per eligible run food",
       "bento-frenzy": "2× chance to earn Bento Boxes · guaranteed counts unchanged",
       clear: `Next at ${new Date(weather.nextRoll).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}`,
