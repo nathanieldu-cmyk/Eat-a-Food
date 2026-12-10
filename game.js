@@ -155,7 +155,8 @@
   const SAVE_VERSION = 2;
   const SAVE_BACKUP_FORMAT = "eat-a-food-save";
   const MAX_SAVE_BACKUP_SIZE = 6 * 1024 * 1024;
-  const TUTORIAL_STEPS = ["start", "collect", "end-run", "inventory", "equip", "close-inventory", "shop", "bento", "potions", "close-shop", "craft", "craft-info", "close-craft", "multiplayer", "multiplayer-info", "finish", "done"];
+  const TUTORIAL_STEPS = ["start", "collect", "end-run", "inventory", "equip", "close-inventory", "shop", "bento", "potions", "potions-info", "close-shop", "craft", "craft-info", "close-craft", "relics", "relics-info", "relic-packs", "relic-claim", "close-relics", "multiplayer", "multiplayer-info", "finish", "done"];
+  const TUTORIAL_GIFT_STEPS = ["relics", "relics-info", "relic-packs", "relic-claim", "close-relics", "multiplayer", "multiplayer-info", "finish"];
   const LUCK_BASE = 1;
   const LUCK_EVERY = 10;
   const LUCK_STEP = 0.5;
@@ -517,6 +518,7 @@
       if (Object.keys(next.inventory).length === 0) next.inventory = { Peanut: 1 };
     }
     next.relics = window.GameRelics.normalize(parsed.relics, {completedTutorial: next.tutorial.completed, food: parsed.equipped});
+    if (TUTORIAL_GIFT_STEPS.includes(next.tutorial.step)) window.GameRelics.unlockTutorialGift(next);
     const equippedName = renameSheetFood(migrateFoodName(parsed.equipped || "", fromVersion));
     if (equippedName !== (parsed.equipped || "")) renamed = true;
     if (equippedName && next.inventory[equippedName]) {
@@ -3941,7 +3943,7 @@
   function relicGiftHtml() {
     if (save.relics.tutorialGiftClaimed) return "";
     const eligible = save.relics.tutorialGiftEligible;
-    return `<div class="relic-tutorial-gift" tabindex="-1"><div><h3>Free Common Pack</h3><p>${eligible ? "Tutorial complete! Claim your one-time reward: three permanent relics." : "Complete the tutorial to unlock one free Common Pack."}</p><p class="relic-pack-odds">${window.GameRelics.oddsText(window.GameRelics.packs[0])}</p></div><button class="btn ghost small" type="button" data-relic-gift ${!eligible || state.running ? "disabled" : ""}>Claim free pack</button></div>`;
+    return `<div class="relic-tutorial-gift" tabindex="-1"><div><h3>Free Common Pack</h3><p>${eligible ? "Your free pack is ready! Claim your one-time reward: three permanent relics." : "Reach the Relics section of the tutorial to unlock one free Common Pack."}</p><p class="relic-pack-odds">${window.GameRelics.oddsText(window.GameRelics.packs[0])}</p></div><button class="btn ghost small" type="button" data-relic-gift ${!eligible || state.running ? "disabled" : ""}>Claim free pack</button></div>`;
   }
 
   function renderRelicPacks() {
@@ -4595,7 +4597,7 @@
     if (!TUTORIAL_STEPS.includes(step)) return;
     const completed = save.tutorial.completed === true || (save.tutorial.step === "finish" && step === "done");
     save.tutorial = {step, completed};
-    if (completed) window.GameRelics.unlockTutorialGift(save);
+    if (completed || TUTORIAL_GIFT_STEPS.includes(step)) window.GameRelics.unlockTutorialGift(save);
     persistSave();
   }
 
@@ -6211,7 +6213,8 @@
   window.GameTutorialApi = {
     snapshot: () => ({step: save.tutorial.step, running: state.running, foods: state.foodsEarned,
       equipped: save.equipped, best: pickBestOwned(t => t.multiplier * t.growth * t.speed)?.name,
-      equipRevision: tutorialEquipRevision, ready: !!view}),
+      equipRevision: tutorialEquipRevision, ready: !!view, shopTab: shopActiveTab, relicTab: relicActiveTab,
+      relicGiftClaimed: save.relics.tutorialGiftClaimed, relicOpening: !!window.GameRelicOpening?.isOpen()}),
     setStep: setTutorialStep,
     prepare: () => { closeOverlay(); },
     portalBounds: tutorialPortalBounds,

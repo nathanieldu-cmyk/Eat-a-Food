@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {test}=require('node:test');
 const root=path.resolve(__dirname,'..'),source=fs.readFileSync(path.join(root,'tutorial.js'),'utf8');
 function boot(step='start', query='') {
- const state={step,running:false,foods:0,equipped:'Peanut',best:'Peanut',equipRevision:0,ready:true};
+ const state={step,running:false,foods:0,equipped:'Peanut',best:'Peanut',equipRevision:0,ready:true,shopTab:'bento',relicTab:'collection',relicGiftClaimed:false,relicOpening:false};
  const elements=new Map(),listeners={};let poll,stopped=false,prepared=0;
  const body={appendChild(el){this.child=el;}};
  function el(name){
@@ -33,9 +33,14 @@ test('first-time tutorial follows actual play and menu actions through the exact
  g.tick();assert.equal(g.state.step,'equip','owning the best food must not skip the equip action');
  g.state.equipRevision++;until(g,'close-inventory');g.close('inventory-modal');until(g,'shop');
  g.open('shop-modal');until(g,'bento');assert.match(g.node('.tutorial-copy').textContent,/3 foods and \+5% luck/);
- g.next();until(g,'potions');assert.match(g.node('.tutorial-copy').textContent,/2,000 diamonds/);
+ g.next();until(g,'potions');assert.match(g.node('.tutorial-copy').textContent,/Click the Potions tab/);
+ g.state.shopTab='potions';until(g,'potions-info');assert.match(g.node('.tutorial-copy').textContent,/2,000 diamonds/);
  g.next();until(g,'close-shop');g.close('shop-modal');until(g,'craft');g.open('craft-modal');until(g,'craft-info');
- assert.match(g.node('.tutorial-copy').textContent,/20 matching foods/);g.next();until(g,'close-craft');g.close('craft-modal');until(g,'multiplayer');
+ assert.match(g.node('.tutorial-copy').textContent,/20 matching foods/);g.next();until(g,'close-craft');g.close('craft-modal');until(g,'relics');
+ g.open('relic-modal');until(g,'relics-info');assert.match(g.node('.tutorial-copy').textContent,/equip one at a time/);
+ g.next();until(g,'relic-packs');g.state.relicTab='packs';until(g,'relic-claim');assert.match(g.node('.tutorial-copy').textContent,/Claim free pack/);
+ g.state.relicGiftClaimed=true;g.state.relicOpening=true;g.tick();assert.equal(g.state.step,'relic-claim');assert.equal(g.node('root').hidden,true);
+ g.state.relicOpening=false;until(g,'close-relics');g.close('relic-modal');until(g,'multiplayer');
  g.open('multi-modal');until(g,'multiplayer-info');assert.match(g.node('.tutorial-copy').textContent,/Create a room/);
  g.next();until(g,'finish');assert.equal(g.node('h2').textContent,'Continue collecting new foods');assert.equal(g.node('#multi-modal').classList.contains('hidden'),true);
  g.next();assert.equal(g.state.step,'done');assert.equal(g.stopped(),true);assert.equal(g.node('root').removed,true);
@@ -45,12 +50,31 @@ test('tutorial waits for the first food, recovers from death and requires the be
  g.state.running=true;g.state.foods=1;until(g,'end-run');g.state.running=false;until(g,'inventory');g.open('inventory-modal');until(g,'equip');
  g.state.best='Cheese';g.state.equipRevision++;g.tick();assert.equal(g.state.step,'equip');g.state.equipped='Cheese';until(g,'close-inventory');
 });
-test('potions ask for scrolling and cannot advance until the potion area is visible',()=>{
- const g=boot('potions');g.open('shop-modal');g.node('#shop-list').rect={left:50,top:900,right:500,bottom:1400,width:450,height:500};
- // Start on the restored Shop step, then reopen the explanation.
- if(g.state.step==='shop'){g.tick();g.tick();g.next();}g.tick();assert.equal(g.state.step,'potions');
- assert.equal(g.node('#shop-list').scrolled,undefined);assert.equal(g.node('.tutorial-next').disabled,true);g.next();assert.equal(g.state.step,'potions');
- g.node('#shop-list').rect={left:50,top:200,right:500,bottom:600,width:450,height:400};g.document.hidden=false;g.tick();assert.equal(g.node('.tutorial-next').disabled,false);g.next();assert.equal(g.state.step,'close-shop');
+test('potions advance only after clicking their tab and recover when the player changes tabs',()=>{
+ const g=boot('bento');g.open('shop-modal');until(g,'bento');g.next();until(g,'potions');
+ assert.equal(g.node('#shop-tab-potions').scrolled,true);assert.equal(g.node('.tutorial-next').hidden,true);
+ g.next();g.tick();assert.equal(g.state.step,'potions');
+ g.state.shopTab='potions';until(g,'potions-info');assert.equal(g.node('#shop-list').scrolled,true);assert.equal(g.node('.tutorial-next').hidden,false);
+ g.state.shopTab='bento';until(g,'potions');g.state.shopTab='potions';until(g,'potions-info');g.next();until(g,'close-shop');
+});
+test('Bento guidance points back to its tab if Shop reopens on Potions',()=>{
+ const g=boot('bento');g.open('shop-modal');g.state.shopTab='potions';until(g,'bento');
+ assert.equal(g.node('h2').textContent,'Open Bento Boxes');assert.equal(g.node('.tutorial-next').hidden,true);
+ g.state.shopTab='bento';g.tick();assert.equal(g.node('h2').textContent,'Bento Boxes');assert.equal(g.node('.tutorial-next').hidden,false);
+});
+test('relic guidance waits for a real claim and completed opening before Multiplayer, with recoverable menus',()=>{
+ const g=boot('relics');g.open('relic-modal');until(g,'relics-info');g.next();until(g,'relic-packs');
+ g.next();g.tick();assert.equal(g.state.step,'relic-packs');assert.equal(g.node('.tutorial-next').hidden,true);
+ g.state.relicTab='packs';until(g,'relic-claim');g.next();g.tick();assert.equal(g.state.step,'relic-claim');
+ g.state.relicTab='collection';until(g,'relic-packs');g.state.relicTab='packs';until(g,'relic-claim');
+ g.close('relic-modal');until(g,'relics');g.open('relic-modal');until(g,'relics-info');g.next();until(g,'relic-claim');
+ g.state.relicGiftClaimed=true;g.state.relicOpening=true;g.tick();assert.equal(g.node('root').hidden,true);assert.equal(g.state.step,'relic-claim');
+ g.state.relicOpening=false;until(g,'close-relics');assert.equal(g.node('root').hidden,false);
+ g.close('relic-modal');until(g,'multiplayer');
+});
+test('players who already claimed their pack can replay Relics without getting stuck or being asked to claim again',()=>{
+ const g=boot('relics');g.state.relicGiftClaimed=true;g.open('relic-modal');until(g,'relics-info');g.next();until(g,'close-relics');
+ g.close('relic-modal');until(g,'multiplayer');
 });
 test('returning players have no tutorial, skipping dismisses it, and closed menus can be reopened',()=>{
  const old=boot('done');assert.equal(old.document.body.child,undefined);
@@ -68,7 +92,7 @@ const gameCtx={require,__dirname,console};vm.runInNewContext(harness+'\nglobalTh
 test('new saves start the tutorial, existing saves skip it, and saved steps survive reloads',()=>{
  const fresh=gameCtx.gameBoot(undefined,true);assert.equal(fresh.save.tutorial.step,'start');
  const legacy=JSON.parse(JSON.stringify(fresh.save));delete legacy.tutorial;assert.equal(gameCtx.gameBoot(legacy).save.tutorial.step,'done');
- for(const step of ['collect','equip','bento','potions','craft-info','multiplayer-info','finish','done']){
+ for(const step of ['collect','equip','bento','potions','potions-info','craft-info','relics','relics-info','relic-packs','relic-claim','close-relics','multiplayer-info','finish','done']){
    fresh.setTutorialStep(step);const reloaded=gameCtx.gameBoot(fresh.readStoredSave());assert.equal(reloaded.save.tutorial.step,step);
  }
  fresh.setTutorialStep('invalid');assert.equal(fresh.save.tutorial.step,'done');
@@ -128,4 +152,19 @@ test('food avoidance bounds track the actual food and canvas using the game came
  assert.ok(screen.x>first.left&&screen.x<first.right&&screen.y>first.top&&screen.y<first.bottom);
  width/=2;const smaller=ctx.bounds();assert.ok(Math.abs((smaller.right-smaller.left-24)*2-(first.right-first.left-24))<1e-8);
  ctx.state.player=null;assert.equal(ctx.bounds(),null);
+});
+
+test('the real game unlocks the free pack during Relics and preserves one-time claims through saving and tutorial replay',()=>{
+ const g=gameCtx.gameBoot(undefined,true);assert.equal(g.save.relics.tutorialGiftEligible,false);
+ g.setTutorialStep('relics');assert.equal(g.save.relics.tutorialGiftEligible,true);assert.equal(g.save.tutorial.completed,false);
+ const api=gameCtx.gameBoot(g.readStoredSave());assert.equal(api.save.relics.tutorialGiftEligible,true);
+ const script=fs.readFileSync(path.join(root,'relics.js'),'utf8'),window={};vm.runInNewContext(script,{window});const relics=window.GameRelics;
+ const diamonds=api.save.diamonds;const rewards=relics.claimTutorialPack(api.save,false,()=>0);assert.equal(rewards.length,3);assert.equal(api.save.diamonds,diamonds);
+ api.setTutorialStep('relic-claim');api.persistSave();const reload=gameCtx.gameBoot(api.readStoredSave());
+ assert.equal(reload.save.relics.tutorialGiftClaimed,true);const before=JSON.stringify(reload.save.relics.items);
+ reload.setTutorialStep('relics');assert.equal(relics.claimTutorialPack(reload.save),null);assert.equal(JSON.stringify(reload.save.relics.items),before);
+ for(const step of ['relics','relics-info','relic-packs','relic-claim','close-relics']){
+  const saved=JSON.parse(JSON.stringify(g.save));saved.tutorial.step=step;saved.relics.tutorialGiftEligible=false;
+  assert.equal(gameCtx.gameBoot(saved).save.relics.tutorialGiftEligible,true,step);
+ }
 });

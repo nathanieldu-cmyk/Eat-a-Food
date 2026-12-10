@@ -22,11 +22,18 @@
       case 'equip': return !ui.inventory ? 'inventory' : equipped && state.equipped === state.best ? 'close-inventory' : step;
       case 'close-inventory': return ui.inventory ? step : 'shop';
       case 'shop': return ui.shop ? 'bento' : step;
-      case 'bento': case 'potions': return ui.shop ? step : 'shop';
+      case 'bento': return ui.shop ? step : 'shop';
+      case 'potions': return !ui.shop ? 'shop' : ui.potions ? 'potions-info' : step;
+      case 'potions-info': return !ui.shop ? 'shop' : ui.potions ? step : 'potions';
       case 'close-shop': return ui.shop ? step : 'craft';
       case 'craft': return ui.craft ? 'craft-info' : step;
       case 'craft-info': return ui.craft ? step : 'craft';
-      case 'close-craft': return ui.craft ? step : 'multiplayer';
+      case 'close-craft': return ui.craft ? step : 'relics';
+      case 'relics': return ui.relics ? 'relics-info' : step;
+      case 'relics-info': return ui.relics ? step : 'relics';
+      case 'relic-packs': return !ui.relics ? 'relics' : state.relicGiftClaimed ? 'close-relics' : ui.relicPacks ? 'relic-claim' : step;
+      case 'relic-claim': return !ui.relics ? 'relics' : state.relicGiftClaimed ? 'close-relics' : ui.relicPacks ? step : 'relic-packs';
+      case 'close-relics': return ui.relics ? step : 'multiplayer';
       case 'multiplayer': return ui.multiplayer ? 'multiplayer-info' : step;
       case 'multiplayer-info': return ui.multiplayer ? step : 'multiplayer';
       default: return step;
@@ -41,14 +48,20 @@
     'close-inventory': {title: 'Back to the game', text: 'Your best food is equipped. Close Inventory.', target: '#inv-close'},
     shop: {title: 'Visit the shop', text: 'Open Shop to learn about Bento Boxes and potions.', target: '#shop-btn', overlayTarget: '#overlay-shop-btn'},
     bento: {title: 'Bento Boxes', text: 'Earn boxes from runs or buy them with diamonds. Unlock one at a time, then open it for 3 foods and +5% luck forever. You can hold 5 boxes.', target: '#bento-slot', next: 'potions'},
-    potions: {title: 'Scroll down to potions', text: 'Scroll down in the shop. Gold potions cost 2,000 diamonds, Rainbow 5,000, and Shadow 10,000. Each lasts 5 minutes and can upgrade foods you earn. Buy one, then press Use.', target: '#shop-list', next: 'close-shop', requireVisible: true},
+    potions: {title: 'Open the Potions tab', text: 'Click the Potions tab button at the top of the shop to see your potions.', target: '#shop-tab-potions'},
+    'potions-info': {title: 'Potions', text: 'Gold potions cost 2,000 diamonds, Rainbow 5,000, and Shadow 10,000. Each lasts 5 minutes and can upgrade foods you earn. Buy one, then press Use.', target: '#shop-list', next: 'close-shop'},
     'close-shop': {title: 'Leave the shop', text: 'Close Shop. Next, let’s see crafting.', target: '#shop-close'},
     craft: {title: 'Open crafting', text: 'Open Craft to see how food upgrades work.', target: '#craft-btn', overlayTarget: '#overlay-craft-btn'},
     'craft-info': {title: 'Upgrade your foods', text: 'Combine 20 matching foods for 1 Golden. Combine 20 matching Goldens for 1 Rainbow, then 20 matching Rainbows for 1 Shadow. Each upgrade makes your food stronger.', target: '#craft-list', next: 'close-craft'},
-    'close-craft': {title: 'Back to the lobby', text: 'Close Craft to learn about playing with friends.', target: '#craft-close'},
+    'close-craft': {title: 'Discover relics', text: 'Close Craft. Next, let’s collect your free Relic Pack.', target: '#craft-close'},
+    relics: {title: 'Open Relics', text: 'Open Relics to learn about permanent bonuses and claim your free Common Pack.', target: '#relic-btn'},
+    'relics-info': {title: 'Permanent relic bonuses', text: 'Relics give permanent bonuses while equipped. You can equip one at a time. Extra copies can be combined into a stronger relic. Next, open the Packs tab to claim your free Common Pack.', target: '#relic-equipped-summary', next: 'relic-packs'},
+    'relic-packs': {title: 'Open the Packs tab', text: 'Click the Packs tab button to find your free Common Pack.', target: '#relic-tab-packs'},
+    'relic-claim': {title: 'Claim your free pack', text: 'Click Claim free pack. It costs no diamonds and gives you three permanent relics. Tap the pack to open it, then watch your relics reveal.', target: '[data-relic-gift]'},
+    'close-relics': {title: 'Your relics are yours to keep', text: 'Equip a relic in Collection to activate its bonus. Close Relics to learn about playing with friends.', target: '#relic-close'},
     multiplayer: {title: 'Play with friends', text: 'Open Multiplayer to see how to invite a friend.', target: '#multi-btn'},
     'multiplayer-info': {title: 'Multiplayer', text: 'Create a room and share its code with friends. To join a friend, enter their code and press Join. You can keep collecting foods together!', target: '#multi-setup', next: 'finish'},
-    finish: {title: 'Continue collecting new foods', text: 'You’re ready! Finish to unlock a free Common Relic Pack in Relics. Try stronger foods, permanent relics, and Golden, Rainbow, and Shadow foods.', next: 'done'},
+    finish: {title: 'Continue collecting new foods', text: 'You’re ready! Keep collecting stronger foods and relics, and try crafting Golden, Rainbow, and Shadow foods.', next: 'done'},
   };
   const root = document.createElement('div');
   root.className = 'tutorial-root';
@@ -156,15 +169,18 @@
     if (state.step === 'done') { finish(); return; }
     if (!steps[state.step]) {setStep('done'); return;}
     if (!state.ready) {root.hidden = true; return;}
+    if (state.relicOpening) {root.hidden = true; return;}
     root.hidden = false;
     if (!prepared) {api.prepare(); prepared = true;}
-    const ui = {inventory: open('inventory-modal'), shop: open('shop-modal'), craft: open('craft-modal'), multiplayer: open('multi-modal')};
+    const ui = {inventory: open('inventory-modal'), shop: open('shop-modal'), potions: state.shopTab === 'potions',
+      craft: open('craft-modal'), relics: open('relic-modal'), relicPacks: state.relicTab === 'packs', multiplayer: open('multi-modal')};
     const changed = nextTutorialStep(state.step, state, ui, state.equipRevision > equipBaseline);
     if (changed !== state.step) {setStep(changed); return;}
     const expected = {
       equip: 'inventory-modal', 'close-inventory': 'inventory-modal',
-      bento: 'shop-modal', potions: 'shop-modal', 'close-shop': 'shop-modal',
+      bento: 'shop-modal', potions: 'shop-modal', 'potions-info': 'shop-modal', 'close-shop': 'shop-modal',
       'craft-info': 'craft-modal', 'close-craft': 'craft-modal',
+      'relics-info': 'relic-modal', 'relic-packs': 'relic-modal', 'relic-claim': 'relic-modal', 'close-relics': 'relic-modal',
       'multiplayer-info': 'multi-modal',
     }[state.step];
     const unexpected = [
@@ -172,8 +188,9 @@
       ['craft-modal', '#craft-close', 'Craft'], ['multi-modal', '#multi-close', 'Multiplayer'],
       ['index-modal', '#index-close', 'Food Index'], ['relic-modal', '#relic-close', 'Relics'],
     ].find(([id]) => id !== expected && open(id));
-    const config = unexpected ? {title: `Close ${unexpected[2]}`, text: `Close ${unexpected[2]} to continue your tutorial.`, target: unexpected[1]} : steps[state.step];
-    const key = state.step + (unexpected?.[0] || '');
+    const config = unexpected ? {title: `Close ${unexpected[2]}`, text: `Close ${unexpected[2]} to continue your tutorial.`, target: unexpected[1]}
+      : state.step === 'bento' && ui.potions ? {title: 'Open Bento Boxes', text: 'Click the Bento Boxes tab button to see your boxes.', target: '#shop-tab-bento'} : steps[state.step];
+    const key = state.step + (unexpected?.[0] || '') + (state.step === 'bento' ? state.shopTab : '');
     if (displayKey !== key) {
       current = state.step; currentConfig = config; displayKey = key;
       if (current === 'start') api.prepare();
