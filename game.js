@@ -3653,13 +3653,15 @@
   }
 
   function rollRunRainbowBentoCount(earned, chanceMultiplier = 1) {
-    if (earned < 500) return 0;
-    if (earned >= 3000) return 1;
-    const denominator = earned >= 1500
-      ? Math.max(5, 25 - 5 * Math.floor((earned - 1500) / 250))
-      : 50 - 5 * Math.floor((earned - 500) / 200);
-    // The 1,100-food milestone specifically awards two on a successful roll.
-    const count = earned >= 1100 && earned < 1300 ? 2 : 1;
+    if (earned >= 5000) return 1;
+    // Stretch the original 3,000-food curve to 5,000, preserving its odds and counts.
+    const progress = Math.floor(earned * 3 / 5);
+    if (progress < 500) return 0;
+    const denominator = progress >= 1500
+      ? Math.max(5, 25 - 5 * Math.floor((progress - 1500) / 250))
+      : 50 - 5 * Math.floor((progress - 500) / 200);
+    // The former two-box milestone scales to 1,834–2,166 foods.
+    const count = progress >= 1100 && progress < 1300 ? 2 : 1;
     return Math.random() < Math.min(1, chanceMultiplier / denominator) ? count : 0;
   }
 

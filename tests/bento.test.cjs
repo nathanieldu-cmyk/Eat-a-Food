@@ -173,9 +173,9 @@ test('runs below 25 foods no longer get random gold upgrades', () => {
 });
 
 const rainbowThresholds = [
-  [0, 0, 0], [499, 0, 0], [500, 50, 1], [700, 45, 1], [900, 40, 1],
-  [1100, 35, 2], [1300, 30, 1], [1500, 25, 1], [1750, 20, 1],
-  [2000, 15, 1], [2250, 10, 1], [2500, 5, 1], [2750, 5, 1], [2999, 5, 1], [3000, 1, 1], [100000, 1, 1],
+  [0, 0, 0], [833, 0, 0], [834, 50, 1], [1167, 45, 1], [1500, 40, 1],
+  [1834, 35, 2], [2167, 30, 1], [2500, 25, 1], [2917, 20, 1],
+  [3334, 15, 1], [3750, 10, 1], [4167, 5, 1], [4584, 5, 1], [4999, 5, 1], [5000, 1, 1], [100000, 1, 1],
 ];
 
 test('Rainbow odds follow every milestone, stop at one guaranteed box, and ignore luck', () => {
@@ -201,7 +201,7 @@ test('Rainbow odds follow every milestone, stop at one guaranteed box, and ignor
 });
 
 test('run rewards grant one Gold from 500 and the correct Rainbow count within normal rewards', () => {
-  for (const [foods, denominator, rainbowCount] of rainbowThresholds.filter(([n]) => n >= 500)) {
+  for (const [foods, denominator, rainbowCount] of rainbowThresholds.filter(([, denominator]) => denominator > 0)) {
     for (const won of [true, false]) {
       const g = boot();
       g.state.running = true;
@@ -293,7 +293,7 @@ test('Rainbow and Gold rewards upgrade normal slots across ready and locked grou
       lockedTypes: Array(5-ready).fill('normal'), unlockStartedAt: started, opened: 7 };
     const g = boot(fixture);
     g.state.running = true;
-    g.state.foodsEarned = 1100;
+    g.state.foodsEarned = 1834;
     g.math.random = () => 0;
     g.endRun();
     assert.equal(g.save.bento.ready, ready);
@@ -441,7 +441,7 @@ test('all food milestones and exact 12.5%/25%/50% probability boundaries', () =>
   }
 });
 
-test('one reward-count roll plus at most one gold-quota roll regardless of luck, role or wipeout', () => {
+test('reward-count and independent Gold/Rainbow quota rolls ignore luck, role and wipeout', () => {
   for (const boosted of [false, true]) {
     for (const [earned, minimum, maximum] of thresholds) {
       for (const role of [null, 'host', 'guest']) {
@@ -462,13 +462,14 @@ test('one reward-count roll plus at most one gold-quota roll regardless of luck,
             const rolled = expectedCount(earned, minimum, maximum, roll);
             const expected = Math.min(5, rolled);
             assert.equal(g.save.bento.locked, expected);
-            assert.equal(calls, earned >= 25 ? 2 : 1);
+            const expectedRolls = 1 + (earned >= 25 && earned < 500 ? 1 : 0) + (earned >= 834 && earned < 5000 ? 1 : 0);
+            assert.equal(calls, expectedRolls);
             assert.equal(g.save.diamonds, earned);
             const [, guaranteedGold, goldDenominator] = goldThresholds.findLast(([foods]) => foods <= earned);
             const goldCount = Math.min(rolled, guaranteedGold + (goldDenominator && roll < 1 / goldDenominator ? 1 : 0));
             if (expected) assert.ok(g.elements.get('overlay-msg').textContent.includes(`You earned ${rolled - goldCount} normal bento box`));
             g.endRun(wipedOut);
-            assert.equal(calls, earned >= 25 ? 2 : 1, 'ending twice must not roll twice');
+            assert.equal(calls, expectedRolls, 'ending twice must not roll twice');
             const saved = g.readStoredSave();
             assert.equal(saved.bento.locked, expected);
           }
