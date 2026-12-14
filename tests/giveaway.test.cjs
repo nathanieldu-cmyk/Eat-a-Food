@@ -114,3 +114,26 @@ test("the giveaway feed delivers an account gift even when the public event is e
   assert.deepEqual(claims, [diamondGift, foodGift]);
   assert.equal(game.claims(), 0);
 });
+
+
+test("additional account food gifts preserve older gifts and are delivered only once per open page", async () => {
+  const sundae={id:"account-sundae-test",food:"Sundae",recipient:foodGift.recipient};
+  const claims=[];
+  const game=bootFeed(60001,{accountDiamondGift:diamondGift,accountFoodGift:foodGift,accountFoodGifts:[sundae]},false,undefined,async gift=>claims.push(gift));
+  await flush();await game.sync();
+  assert.deepEqual(claims,[diamondGift,foodGift,sundae]);
+  const legacy=[];const old=bootFeed(60001,{accountFoodGift:foodGift,accountFoodGifts:{}},false,undefined,async gift=>legacy.push(gift));
+  await flush();await old.sync();assert.deepEqual(legacy,[foodGift]);
+});
+
+test("the Sundae gift adds exactly one regular Sundae to its recipient and preserves existing progress", async () => {
+  const gift={id:"one-sundae-test",food:"Sundae"};
+  gift.recipient=createHash("sha256").update(gift.id+"\n"+recipientNamespace).digest("hex");
+  const initial={version:2,inventory:{Peanut:2,Sundae:3,"Golden Sundae":1},diamonds:278,bestRun:200};
+  const other=ctx.gameBoot(initial,otherNamespace);assert.equal(await other.claimAccountGift(gift),false);assert.equal(other.save.inventory.Sundae,3);
+  const game=ctx.gameBoot(initial,recipientNamespace);const before=JSON.parse(JSON.stringify(game.save));
+  const accepted=await Promise.all([game.claimAccountGift(gift),game.claimAccountGift(gift)]);assert.equal(accepted.filter(Boolean).length,1);
+  assert.equal(game.save.inventory.Sundae,4);assert.equal(game.save.inventory.Peanut,2);assert.equal(game.save.diamonds,278);assert.equal(game.save.bestRun,200);assert.equal(game.save.discovered.Sundae,true);
+  for(const [name,count]of Object.entries(before.inventory))if(name!=="Sundae")assert.equal(game.save.inventory[name],count);
+  const reopened=ctx.gameBoot(game.readStoredSave(),recipientNamespace);assert.equal(await reopened.claimAccountGift(gift),false);assert.equal(reopened.save.inventory.Sundae,4);
+});

@@ -12,5 +12,12 @@
     "id": "admin-golden-rice-20261208-500525150d17",
     "recipient": "eda42266267fefd4e638ebd7555755654ddf81fc2859920a3f44c47cc03d2f7c",
     "food": "Golden Rice"
-  }
+  },
+  "accountFoodGifts": [
+    {
+      "id": "admin-sundae-20261214-7516a71fbcf7",
+      "food": "Sundae",
+      "recipient": "e3f8d6ba272749be137354e959043c4af41b5d9a4970a57a7d06541371cefa36"
+    }
+  ]
 }

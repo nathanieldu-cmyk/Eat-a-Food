@@ -53,6 +53,7 @@
           refresh(),
           checkAccountGift(value?.accountDiamondGift),
           checkAccountGift(value?.accountFoodGift),
+          ...(Array.isArray(value?.accountFoodGifts) ? value.accountFoodGifts.map(checkAccountGift) : []),
         ]);
       }
     } catch { /* A known event can still expire locally during a network outage. */ }
