@@ -1,21 +1,25 @@
 (() => {
   let serial=0;
   const paints=new Map();
+  const naturalColors={'#e56854':'#c94532','#f4a03e':'#ed8d1c','#f3aa8b':'#e99a70','#e36e54':'#d43c27','#f9dc69':'#eaca32','#a08ac8':'#704383','#7f94c9':'#4c6593','#d6686c':'#a8343d','#e78075':'#bc3c42','#e9847c':'#d5473c','#b8d67b':'#a0c449','#ee8c81':'#de5350','#8cb877':'#578543','#ddba84':'#c8a573','#eea15b':'#e58632','#f3cf6d':'#eac147','#e5c392':'#cfac79','#d8b48c':'#bd966c','#f4cb70':'#eac05e','#c87a70':'#9e5b42','#e7a0b9':'#d98daa','#ecc58c':'#d39b58','#93674b':'#68432e','#98ba77':'#729a41','#edab92':'#e88d72','#91af69':'#557d38','#d6d79b':'#cbda89','#b4875f':'#91633e','#815440':'#57382b','#a26a4a':'#76503a','#e2b16b':'#cda065','#edcb86':'#dfb16a','#f5e6c9':'#e8dcc4','#f7e6bd':'#f1e3c9','#94bd7b':'#719c4d','#c3dad0':'#d1ded9','#f0c6a3':'#b38a60'};
+  const natural=color=>naturalColors[color]||color;
   function shade(hex,target,amount){const n=parseInt(hex.slice(1),16),t=parseInt(target.slice(1),16);return '#'+[16,8,0].map(shift=>Math.round(((n>>shift)&255)*(1-amount)+((t>>shift)&255)*amount).toString(16).padStart(2,'0')).join('');}
   function paint(color,round=false){
+    color=natural(color);
     if(!/^#[a-f\d]{6}$/i.test(color))return color;
     const key=(round?'r':'l')+color.slice(1).toLowerCase();
     if(!paints.has(key)){
-      const stops=`<stop stop-color="${shade(color,'#fff3d7',.35)}"/><stop offset=".48" stop-color="${color}"/><stop offset="1" stop-color="${shade(color,'#493026',.23)}"/>`;
+      const stops=`<stop stop-color="${shade(color,'#fff9e8',.27)}"/><stop offset=".36" stop-color="${color}"/><stop offset=".78" stop-color="${shade(color,'#382b24',.17)}"/><stop offset="1" stop-color="${shade(color,'#29241e',.35)}"/>`;
       paints.set(key,round?`<radialGradient id="PAINT" cx=".3" cy=".22" r=".85">${stops}</radialGradient>`:`<linearGradient id="PAINT" x1=".15" y1="0" x2=".8" y2="1">${stops}</linearGradient>`);
     }
     return `url(#food-paint-${key})`;
   }
-  const p=(d,fill,stroke='#654632',w=2.1)=>`<path d="${d}" fill="${paint(fill)}" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const c=(x,y,r,fill,stroke='#654632',w=2.1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${r>5?paint(fill,true):fill}" stroke="${stroke}" stroke-width="${w}"/>`;
-  const e=(x,y,rx,ry,fill,stroke='none')=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${paint(fill,true)}" stroke="${stroke}" stroke-width="2.1"/>`;
-  const r=(x,y,w,h,fill,rx=5)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${paint(fill)}" stroke="#654632" stroke-width="2.1"/>`;
-  const leaf=(x=48,y=20)=>p(`M${x} ${y}q2-16 20-12-3 16-20 12`,'#8dbf70','#496f43');
+  const edge=(fill,stroke)=>stroke==='#654632'&&/^#[a-f\d]{6}$/i.test(fill)?shade(natural(fill),'#362d24',.4):stroke;
+  const p=(d,fill,stroke='#654632',w=2.1)=>`<path d="${d}" fill="${paint(fill)}" stroke="${edge(fill,stroke)}" stroke-width="${fill==='none'?w*.55:Math.min(.75,w*.4)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const c=(x,y,r,fill,stroke='#654632',w=2.1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${r>5?paint(fill,true):natural(fill)}" stroke="${edge(fill,stroke)}" stroke-width="${Math.min(.75,w*.4)}"/>`;
+  const e=(x,y,rx,ry,fill,stroke='none')=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${paint(fill,true)}" stroke="${edge(fill,stroke)}" stroke-width=".65"/>`;
+  const r=(x,y,w,h,fill,rx=5)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${paint(fill)}" stroke="${edge(fill,'#654632')}" stroke-width=".65"/>`;
+  const leaf=(x=48,y=20)=>p(`M${x} ${y}q2-16 20-12-3 16-20 12`,'#68904c','#496f43')+p(`m${x+2} ${y-1} 13-8m-7 4 1-5m1 5 6 0`,'none','#b0c487',.9);
   const dots=(a,color,size=2)=>a.map(([x,y])=>c(x,y,size,color,'none')).join('');
   const shine=p('M28 42q2-8 9-10','none','#fff8df',4);
   const fruit=(color,shape='M48 29c-31-19-42 16-28 37 16 24 20 9 28 13 9-4 17 12 29-14 13-27-5-48-29-36Z')=>p(shape,color)+p('M48 29q-4-14 3-19','none','#775039',4)+leaf()+shine;
@@ -82,7 +86,29 @@
     Avocado:p('M45 15c20-5 17 17 28 29 27 32 2 45-24 42-29 1-41-20-21-43 11-13 4-22 17-28Z','#91af69')+p('M46 22c13-4 10 17 22 29 14 23 1 31-19 29-22 0-32-13-16-32 9-10 5-20 13-26Z','#d6d79b','none')+c(49,60,16,'#b4875f')+p('M41 53q1-5 6-5','none','#dfb88a',3),
     Donut:p('M83 52a35 31 0 1 1-70 0 35 31 0 1 1 70 0ZM60 48a12 10 0 1 0-24 0 12 10 0 1 0 24 0Z','#dca15e')+p('M15 47q-1-25 33-26 33-1 35 26l-8 8-9-3-7 8-9-4-9 4-10-6-7 3ZM60 48a12 10 0 1 0-24 0 12 10 0 1 0 24 0Z','#e7a0b9')+p('m29 35 4 3m28-5-2 4m11 9 4-1m-42 3-5 1m24-23v4','none','#ffe8b5',2.5)+p('m65 62 3 3m-29 4-4 2m25-40 4 2','none','#b0d1bd',2.5)+p('M24 39q3-8 11-9','none','#ffd7dc',3),
   };
+  const grains=(coords,color='#f6edda')=>coords.map(([x,y,a=0])=>`<g transform="rotate(${a} ${x} ${y})">${e(x,y,3.1,1.15,color)}</g>`).join('');
+  art.Rice=bowl(p('M15 51q1-16 16-20 15-20 31-4 16 2 19 24Z','#e4dbc8')+grains(Array.from({length:45},(_,i)=>{const x=22+(i*13%55),y=30+(i*7%23);return [x,y,(i*47)%170];}).filter(([x,y])=>((x-48)/32)**2+((y-51)/25)**2<1)));
+  art.Ramen=bowl(e(48,50,32,11,'#a97637')+p('M18 49q10-12 18-1t17 0 23-1M22 53q5-13 14-5t18 1 23 3M26 43q7-9 14 1t17-1 15 1M25 58q7-11 15-3t19-2 12 1','none','#edc377',2.8)+e(33,39,10,12,'#f5ebd1','#b0a08a')+e(34,40,5.4,6.1,'#dda137')+p('m56 28 17 8-6 19-16-9Z','#354735','#30432f')+e(64,48,6,4,'#dbaf9b')+e(64,48,3,2,'#e7d2c0')+p('m41 47 3 2m3-7 3 1m-4 14 3 2','none','#6b8d43',3))+p('M49 26 83 9M56 29 91 14','none','#996c43',3.2);
+  art.Steak=p('M20 31q8-20 27-11 8 4 21 0 25-3 17 24-5 15-15 21-12 4-24 15-22 12-29-11-11-24 3-38Z','#754b31')+p('M25 35q5-16 23-8 12 5 22 0 16 0 8 17-6 11-13 15-15 5-25 15-15 7-18-8-8-20 3-31Z','#9b6547')+p('M29 39q13 14 8 28m14-35q-8 18 15 19M24 53l47-16','none','#c49a7d',1.4)+p('m29 33 33 26m-39-15 28 24M45 28l29 23m-45 5 34-26M36 67l37-29','none','#543925',2.1)+r(48,33,14,9,'#e0c985',2)+p('m59 72 13-7m-10 6 1-4m3 2 1-5m3 3 1-5','none','#547547',1.5);
+  art.Burger=p('M16 67h64v9q-31 14-64 0Z','#c88e47')+r(13,57,70,13,'#65422e',5)+p('m15 54 10-4 8 2 11-5 12 5 14-4 11 5-2 7-12 1-10-3-15 5-14-6-9 2Z','#648c35','#406126')+p('m18 55 21-5 23 3 17-3-4 8-22 7-13-7-20 3Z','#edc15c')+p('M17 49q34-9 62 0l-1 6q-29 5-60-1Z','#bc452b')+p('M14 47q2-30 34-30 30 0 34 30Z','#d39b58')+grains([[29,34,25],[44,26,-10],[61,33,-30],[49,40,20],[67,42,10],[35,42,-30]],'#f5dfb1');
+  art.Corn=p('M39 16q23-5 25 18v43H29V35Z','#c99835')+Array.from({length:6},(_,y)=>Array.from({length:4},(_,x)=>r(31+x*8,24+y*8,7.5,7.5,'#e8c24d',3)).join('')).join('')+p('M12 44q30 6 35 40Q19 87 12 44Z','#79994e','#496c35')+p('M82 39Q55 49 47 84q28 4 35-45Z','#8fa85c','#496c35')+p('M18 51q9 22 23 28m35-33Q62 70 52 80','none','#b5c57f',1.2);
+  art.Kiwi=e(48,51,33,32,'#8e7349')+e(48,49,28.5,28,'#98ba45')+Array.from({length:20},(_,i)=>{const a=i*Math.PI/10,x=48+Math.cos(a)*23,y=49+Math.sin(a)*23;return p(`M48 49 ${x.toFixed(2)} ${y.toFixed(2)}`,'none','#d4d998',1.2);}).join('')+e(48,49,7,12,'#eee0b0')+Array.from({length:17},(_,i)=>{const a=i*Math.PI*2/17,x=48+Math.cos(a)*17,y=49+Math.sin(a)*18;return `<g transform="rotate(${i*360/17} ${x} ${y})">${e(x,y,1,1.8,'#3f4529')}</g>`;}).join('');
+  art.Strawberry=p('M18 36q5-21 30-10 26-12 31 10-3 27-30 47Q20 65 18 36Z','#cd4832')+p('m48 29-19-9 12 0 7-12 6 14 14-3-12 12Z','#67863d','#496f43',1.2)+grains([[29,39,60],[44,39,70],[60,38,100],[35,51,60],[52,52,90],[66,48,110],[40,64,65],[55,65,110],[48,75,90]],'#d5ad69');
+  art.Coffee=e(48,79,35,7,'#d0d7d0','#a5aba0')+p('M68 39q29-8 17 16-7 7-19 3','none','#e0e4dc',11)+p('M21 36h49v27Q66 80 46 78 24 77 21 60Z','#d5dfdc')+e(45,36,25,8,'#644231','#9c8c70')+e(45,35,20,5,'#a6764f')+p('M44 39q-17-8-3-8-2 7 5 6-7-9 2-7 10 2-1 9Z','#ead2ab','none')+p('M46 39v2','none','#f6e2bb',1.2)+p('M38 24q-9-7 0-14m14 14q-7-7 0-14','none','#d9c7ac',1.7);
+  art.Sushi=p('M18 51q27-13 61 0v19q-29 23-61 0Z','#e3dfcb')+grains([[24,62,20],[36,68,-20],[54,70,30],[70,64,-30],[30,72,0]],'#faf6e5')+p('m17 49 51-24 15 19-51 24Z','#e88d72')+p('m24 46 11 16m-2-21 10 16m-1-20 9 16m0-20 9 16m-1-19 10 15','none','#f6cfb2',1.6)+p('m45 36 8-4 15 19-9 4Z','#344e3c');
+  art.Pizza=p('m21 21 62 14-43 49Z','#bd8549')+p('m25 28 51 12-36 37Z','#ddba68','none')+p('M21 21q32-1 62 14','none','#b37b3c',10)+p('M22 19q31 1 59 14','none','#dbad68',4)+c(41,42,6,'#a6432c')+c(58,46,6,'#b34b2d')+c(41,63,6,'#aa432d')+dots([[31,32],[58,36],[48,55],[37,52],[59,56]],'#6d7839',1.1)+dots([[37,40],[55,44],[43,66],[61,49],[28,35]],'#d98642',1.1);
   for(const [name,key] of [['Snow Cone','SnowCone'],['Lava Cake','LavaCake'],['Cake Slice','CakeSlice']]){art[name]=art[key];delete art[key];}
+  const surfaceCache=new Map();
+  const skins=new Set(['Apple','Orange','Peach','Tomato','Lemon','Grapes','Blueberry','Cherry','Strawberry','Kiwi','Watermelon','Carrot','Corn','Onion','Potato','Pepper','Banana','Mango','Avocado']);
+  const baked=new Set(['Cookie','Toast','Popcorn','Croissant','Peanut','Pancakes','Baugette','Lava Cake','Cake Slice','Taco','Pie','Burger','Mooncake','Pizza','Cake','Coconut','Waffle','Dumpling','Ricecake','Steak','Hotdog','Donut']);
+  function surface(name){
+    if(surfaceCache.has(name))return surfaceCache.get(name);
+    if(!skins.has(name)&&!baked.has(name))return '';
+    let seed=[...name].reduce((v,ch)=>Math.imul(v,31)+ch.charCodeAt(0),19)>>>0;
+    const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    const paths=['',''];for(let i=0;i<76;i++){const x=13+random()*71,y=24+random()*60;paths[i%2]+=`M${x.toFixed(2)} ${y.toFixed(2)}l${(.1+random()*.45).toFixed(2)} ${(.1+random()*.35).toFixed(2)}`;}
+    const value=`<g opacity=".27"><path d="${paths[0]}" fill="none" stroke="${skins.has(name)?'#f2d7a0':'#ebcf9b'}" stroke-width=".55" stroke-linecap="round"/><path d="${paths[1]}" fill="none" stroke="#543e29" stroke-width=".45" stroke-linecap="round"/></g>`;surfaceCache.set(name,value);return value;
+  }
   function identity(food={}){
     const raw=food.baseName||food.name||'',base=raw.replace(/^(?:Golden |Rainbow |Shiny |Shadow )/,'');
     const variant=food.isShadow||food.variant==='shadow'||/^Shadow /.test(food.name||'')?'shadow':food.isShiny||food.variant==='rainbow'||/^(Rainbow|Shiny) /.test(food.name||'')?'rainbow':food.isGolden||['gold','golden'].includes(food.variant)||/^Golden /.test(food.name||'')?'golden':'';
@@ -92,8 +118,9 @@
     const {base,variant}=identity(food),drawing=art[base];
     const prefix='food-art-'+(++serial),used=new Set();
     const body=drawing?.replace(/url\(#food-paint-([lr][a-f\d]{6})\)/g,(_,key)=>{used.add(key);return `url(#${prefix}-${key})`;});
-    const defs=[...used].map(key=>paints.get(key).replace('PAINT',prefix+'-'+key)).join('');
-    const image=drawing?`<svg class="food-illustration" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><defs>${defs}</defs><ellipse cx="48" cy="86" rx="29" ry="4" fill="#211813" opacity=".14"/><g>${body}</g></svg>`:'<span class="food-fallback">'+String(food.emoji||'🍽️').replace(/[&<>"']/g,'')+'</span>';
+    const texture=surface(base),gloss=['Apple','Orange','Tomato','Grapes','Blueberry','Cherry','Peach','Mango','Pepper','Egg','Pudding','Donut'].includes(base);
+    const defs=[...used].map(key=>paints.get(key).replace('PAINT',prefix+'-'+key)).join('')+`<clipPath id="${prefix}-surface"><use href="#${prefix}-shape"/></clipPath>`+(gloss?`<radialGradient id="${prefix}-gloss"><stop stop-color="#fff9e6" stop-opacity=".35"/><stop offset="1" stop-color="#fff9e6" stop-opacity="0"/></radialGradient>`:'');
+    const image=drawing?`<svg class="food-illustration" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><defs>${defs}</defs><ellipse cx="49" cy="86" rx="29" ry="3.5" fill="#211813" opacity=".17"/><g id="${prefix}-shape">${body}</g><g clip-path="url(#${prefix}-surface)">${texture}${gloss?`<ellipse cx="33" cy="39" rx="15" ry="19" transform="rotate(25 33 39)" fill="url(#${prefix}-gloss)"/>`:''}</g></svg>`:'<span class="food-fallback">'+String(food.emoji||'🍽️').replace(/[&<>"']/g,'')+'</span>';
     return `<span class="food-icon${variant?' food-icon-'+variant:''}" data-food-art="${art[base]?base:'unknown'}" data-food-variant="${variant||'normal'}" aria-hidden="true"><span class="food-icon-emoji">${image}</span>${variant?`<span class="food-icon-sparkles">${'<span class="food-icon-sparkle">✦</span>'.repeat(6)}</span><span class="food-variant-seal">${variant==='golden'?'✦':variant==='rainbow'?'✧':'☾'}</span>`:''}</span>`;
   }
   window.GameFoodArt={render,identity,names:Object.keys(art)};
