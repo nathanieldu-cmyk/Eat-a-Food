@@ -113,6 +113,8 @@ test('portal has a marked spinning O, a raised 3D rim, and a flat glow', async (
     makeLabelSprite: () => new THREE.Sprite(new THREE.SpriteMaterial()),
     writeLabel() {},
   });
+  g.ctx.window = {};
+  vm.runInContext(fs.readFileSync(path.join(root, 'market-stands.js'), 'utf8'), g.ctx);
   const lobby = g.buildLobby(THREE);
   const portal = lobby.portalRing.parent;
   for (const mesh of portal.children.filter(child => child.isMesh)) {

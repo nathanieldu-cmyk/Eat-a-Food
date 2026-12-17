@@ -375,6 +375,7 @@
   }
 
   function foodIconHtml(tier) {
+    if (window.GameFoodArt) return window.GameFoodArt.render(tier);
     const variant = tier.isShadow ? "shadow" : tier.isShiny ? "rainbow" : tier.isGolden ? "golden" : "";
     const sparkles = variant
       ? `<span class="food-icon-sparkles">${'<span class="food-icon-sparkle">✦</span>'.repeat(6)}</span>`
@@ -2842,46 +2843,8 @@
     padFill.position.set(worldX(SHOP_PAD_SPOT.x), 0.7, worldZ(SHOP_PAD_SPOT.y));
     group.add(padFill);
 
-    const stall = new THREE.Group();
+    const stall = window.GameMarketStands.create(THREE, "shop").group;
     stall.position.set(worldX(SHOP_STALL_SPOT.x), 0, worldZ(SHOP_STALL_SPOT.y));
-    const wood = new THREE.MeshStandardMaterial({ color: 0x9a6234, roughness: 0.8 });
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(56, 46, 170), wood);
-    counter.position.y = 23;
-    const top = new THREE.Mesh(
-      new THREE.BoxGeometry(64, 6, 178),
-      new THREE.MeshStandardMaterial({ color: 0xf4e2c4, roughness: 0.7 })
-    );
-    top.position.y = 49;
-    stall.add(counter, top);
-    for (const [x, z] of [[-26, -82], [-26, 82], [26, -82], [26, 82]]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 130, 10), wood);
-      post.position.set(x, 65, z);
-      stall.add(post);
-    }
-    const stripes = 6;
-    for (let i = 0; i < stripes; i++) {
-      const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(80, 7, 184 / stripes),
-        new THREE.MeshStandardMaterial({ color: i % 2 ? 0xfff3e0 : 0xff6b9d, roughness: 0.7 })
-      );
-      stripe.position.set(0, 134, -92 + (184 / stripes) * (i + 0.5));
-      stripe.rotation.z = 0.12;
-      stall.add(stripe);
-    }
-    const potionColors = [0x7ed957, 0xffd166, 0x5ad1a0, 0xb07cff];
-    potionColors.forEach((color, i) => {
-      const bottle = new THREE.Mesh(
-        new THREE.SphereGeometry(9, 16, 12),
-        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.25 })
-      );
-      bottle.position.set(-8, 61, -54 + i * 36);
-      const neck = new THREE.Mesh(
-        new THREE.CylinderGeometry(3, 3, 9, 10),
-        new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.4 })
-      );
-      neck.position.set(-8, 73, -54 + i * 36);
-      stall.add(bottle, neck);
-    });
     const shopLabel = makeLabelSprite(THREE);
     writeLabel(shopLabel, "Shop");
     shopLabel.scale.multiplyScalar(2);
@@ -2910,49 +2873,9 @@
     craftPadFill.position.set(worldX(CRAFT_PAD_SPOT.x), 0.7, worldZ(CRAFT_PAD_SPOT.y));
     group.add(craftPadFill);
 
-    const bench = new THREE.Group();
+    const craftStand = window.GameMarketStands.create(THREE, "craft");
+    const bench = craftStand.group, craftGem = craftStand.focal;
     bench.position.set(worldX(CRAFT_STALL_SPOT.x), 0, worldZ(CRAFT_STALL_SPOT.y));
-    const benchWood = new THREE.MeshStandardMaterial({ color: 0x6e4428, roughness: 0.75 });
-    const benchCounter = new THREE.Mesh(new THREE.BoxGeometry(56, 46, 170), benchWood);
-    benchCounter.position.y = 23;
-    const benchTop = new THREE.Mesh(
-      new THREE.BoxGeometry(64, 6, 178),
-      new THREE.MeshStandardMaterial({ color: 0x2a2140, roughness: 0.45, metalness: 0.2 })
-    );
-    benchTop.position.y = 49;
-    bench.add(benchCounter, benchTop);
-    for (const [x, z] of [[-26, -82], [-26, 82], [26, -82], [26, 82]]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 130, 10), benchWood);
-      post.position.set(x, 65, z);
-      bench.add(post);
-    }
-    for (let i = 0; i < stripes; i++) {
-      const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(80, 7, 184 / stripes),
-        new THREE.MeshStandardMaterial({ color: i % 2 ? 0xffd166 : 0xc084fc, roughness: 0.55 })
-      );
-      stripe.position.set(0, 134, -92 + (184 / stripes) * (i + 0.5));
-      stripe.rotation.z = -0.12;
-      bench.add(stripe);
-    }
-    const bowl = new THREE.Mesh(
-      new THREE.SphereGeometry(16, 18, 12),
-      new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xc48a12, emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.45 })
-    );
-    bowl.scale.y = 0.45;
-    bowl.position.set(10, 58, -28);
-    const craftGem = new THREE.Mesh(
-      new THREE.OctahedronGeometry(13, 0),
-      new THREE.MeshStandardMaterial({
-        color: 0x9ae7ff,
-        emissive: 0x7ec8ff,
-        emissiveIntensity: 0.85,
-        roughness: 0.15,
-        metalness: 0.35,
-      })
-    );
-    craftGem.position.set(10, 78, 34);
-    bench.add(bowl, craftGem);
     const craftLabel = makeLabelSprite(THREE);
     writeLabel(craftLabel, "Craft");
     craftLabel.scale.multiplyScalar(2);
@@ -2968,21 +2891,10 @@
     relicPadFill.material = craftPadFill.material.clone();
     relicPadFill.material.color.set(0x4de0be);
     relicPadFill.position.set(worldX(RELIC_PAD_SPOT.x), 0.7, worldZ(RELIC_PAD_SPOT.y));
-    const relicStand = bench.clone(false);
-    for (const child of bench.children) {
-      if (!child.isSprite && child.geometry?.type !== "OctahedronGeometry") relicStand.add(child.clone());
-    }
+    const relicDisplay = window.GameMarketStands.create(THREE, "relic");
+    const relicStand = relicDisplay.group, relicGem = relicDisplay.focal;
     relicStand.position.set(worldX(RELIC_STALL_SPOT.x), 0, worldZ(RELIC_STALL_SPOT.y));
     relicStand.rotation.y = Math.PI / 2;
-    for (const child of [...relicStand.children]) {
-      if (child.isSprite || child.geometry?.type === "OctahedronGeometry") relicStand.remove(child);
-      else if (child.isMesh) {
-        child.material = child.material.clone();
-        if (child.material.color.getHex() === 0xc084fc) child.material.color.set(0x4de0be);
-      }
-    }
-    const relicGem = new THREE.Mesh(new THREE.OctahedronGeometry(18), new THREE.MeshStandardMaterial({color: 0x4de0be, emissive: 0x148a73, emissiveIntensity: .7, metalness: .4, roughness: .25}));
-    relicGem.position.set(8, 82, 24);
     const relicLabel = makeLabelSprite(THREE);
     writeLabel(relicLabel, "Relics");
     relicLabel.scale.multiplyScalar(2);
@@ -3291,12 +3203,6 @@
   function appendInventoryItem(tier, tileGrid) {
     const rarity = rarityById[tier.rarity];
     const count = ownedCount(tier.name);
-    const detailParts = [
-      `1/${formatOdds(tier.odds)}`,
-      `pts ${tier.multiplier}x`,
-      `grw ${tier.growth}x`,
-      `spd ${displaySpeed(tier).toFixed(2)}`,
-    ];
 
     const tile = document.createElement("div");
     tile.className =
@@ -3309,7 +3215,8 @@
       <span class="count">×${count}</span>
       <span class="emoji">${foodIconHtml(tier)}</span>
       <span class="name">${tier.name}</span>
-      <span class="detail">${detailParts.join(" · ")}</span>
+      <span class="detail">1 in ${formatOdds(tier.odds)}</span>
+      <span class="food-stat-grid"><span><small>Points</small>${tier.multiplier}×</span><span><small>Growth</small>${tier.growth}×</span><span><small>Speed</small>${displaySpeed(tier).toFixed(2)}</span></span>
       <span class="inv-actions"></span>
     `;
 
@@ -3513,11 +3420,11 @@
       const count = ownedCount(tier.name);
       const canCraft = count >= CRAFT_COST;
       const row = document.createElement("div");
-      row.className = "shop-row";
+      row.className = "shop-row craft-recipe-card";
       row.innerHTML = `
-        <h3 class="${variantClass(tier)}">${foodIconHtml(tier)} ${tier.name}</h3>
+        <div class="craft-recipe-visual"><div class="craft-recipe-side">${foodIconHtml(tier)}<h3 class="${variantClass(tier)}">${tier.name}</h3><small>${CRAFT_COST} needed · ${count.toLocaleString()} owned</small></div><span class="craft-recipe-arrow" aria-hidden="true">→</span><div class="craft-recipe-side craft-recipe-target">${foodIconHtml(craftTarget)}<h3 class="${variantClass(craftTarget)}">${craftTarget.name}</h3><small>Craft one</small></div></div>
+        <div class="craft-recipe-progress">${Math.min(count,CRAFT_COST)} / ${CRAFT_COST} ready<div class="craft-recipe-track" aria-hidden="true"><span style="width:${Math.min(100,count/CRAFT_COST*100)}%"></span></div></div>
         <div class="shop-actions"></div>
-        <p>×${count} · ${count}/${CRAFT_COST} → ${foodIconHtml(craftTarget)} ${craftTarget.name}</p>
       `;
       const actions = row.querySelector(".shop-actions");
       const button = document.createElement("button");
@@ -3966,7 +3873,7 @@
       const stockText = stock ? (stock.stock ? `${remaining} / ${stock.stock} packs remaining` : "0 packs remaining · Not stocked this restock") : live?.error ? "Shop unavailable. Reopen to retry." : "Loading stock…";
       const rarity = api.rarities.find(rarity => rarity.id === pack.rarity);
       return `<article class="relic-shop-pack${stock && !remaining ? " relic-stock-empty" : ""}" tabindex="-1" style="--relic-rarity-color:${rarity.color}">
-        <img class="relic-shop-pack-art" src="relic-pack.svg?v=3" width="180" height="244" alt="" />
+        <span class="relic-shop-pack-art" aria-hidden="true">${window.GameRewardArt?.illustration({pack:pack.rarity}) || `<img src="relic-pack.svg?v=3" width="180" height="244" alt="" />`}</span>
         <div><span class="relic-rarity-tag rarity-${rarity.id}">${rarity.label}</span><h3>${pack.name}</h3><p>${api.config.relicsPerPack} permanent relics · ${pack.price.toLocaleString()} diamonds</p><p class="relic-pack-odds">${api.oddsText(pack)}</p><p class="relic-stock-count">${stockText}</p></div>
         <div class="relic-pack-actions"><button class="btn primary small" type="button" aria-label="Buy ${pack.name} for ${pack.price.toLocaleString()} diamonds" data-relic-buy="${pack.id}" data-relic-quantity="1" ${blocked || remaining < 1 || save.diamonds < pack.price ? "disabled" : ""}>Buy · ${pack.price.toLocaleString()} 💎</button><button class="btn ghost small" type="button" aria-label="Buy 3 ${pack.name}s for ${(pack.price*3).toLocaleString()} diamonds" data-relic-buy="${pack.id}" data-relic-quantity="3" ${blocked || remaining < 3 || save.diamonds < pack.price*3 ? "disabled" : ""}>Buy 3 · ${(pack.price*3).toLocaleString()} 💎</button></div>
       </article>`;

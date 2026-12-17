@@ -141,10 +141,14 @@
         quantity.hidden = food.count <= 1;
         quantity.textContent = `×${food.count}`;
         const art = card.querySelector('.bento-food-art');
-        const sparkleClass = food.variant === 'gold' ? ' food-icon-golden' : food.variant === 'rainbow' ? ' food-icon-rainbow' : '';
-        art.className = 'bento-food-art food-icon' + sparkleClass;
-        art.innerHTML = '<span class="food-icon-emoji"></span>' + (sparkleClass ? `<span class="food-icon-sparkles">${'<span class="food-icon-sparkle">✦</span>'.repeat(6)}</span>` : '');
-        art.querySelector('.food-icon-emoji').textContent = food.emoji || '🍱';
+        if (window.GameFoodArt) {
+          art.innerHTML = window.GameFoodArt.render(food);
+        } else {
+          const sparkleClass = food.variant === 'gold' ? ' food-icon-golden' : food.variant === 'rainbow' ? ' food-icon-rainbow' : '';
+          art.className = 'bento-food-art food-icon' + sparkleClass;
+          art.innerHTML = '<span class="food-icon-emoji"></span>' + (sparkleClass ? `<span class="food-icon-sparkles">${'<span class="food-icon-sparkle">✦</span>'.repeat(6)}</span>` : '');
+          art.querySelector('.food-icon-emoji').textContent = food.emoji || '🍱';
+        }
         card.querySelector('.bento-food-odds').textContent = Number.isFinite(food.odds) ? `1 in ${food.odds.toLocaleString()}` : '';
         card.querySelector('.bento-food-rarity').textContent = rarityNames[food.rarity];
         card.setAttribute('aria-label', 'Unrevealed food'); cards.appendChild(card);
