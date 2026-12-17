@@ -1,8 +1,20 @@
 (() => {
-  const p=(d,fill,stroke='#654632',w=2.5)=>`<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const c=(x,y,r,fill,stroke='#654632',w=2.5)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
-  const e=(x,y,rx,ry,fill,stroke='none')=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>`;
-  const r=(x,y,w,h,fill,rx=5)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" stroke="#654632" stroke-width="2.5"/>`;
+  let serial=0;
+  const paints=new Map();
+  function shade(hex,target,amount){const n=parseInt(hex.slice(1),16),t=parseInt(target.slice(1),16);return '#'+[16,8,0].map(shift=>Math.round(((n>>shift)&255)*(1-amount)+((t>>shift)&255)*amount).toString(16).padStart(2,'0')).join('');}
+  function paint(color,round=false){
+    if(!/^#[a-f\d]{6}$/i.test(color))return color;
+    const key=(round?'r':'l')+color.slice(1).toLowerCase();
+    if(!paints.has(key)){
+      const stops=`<stop stop-color="${shade(color,'#fff3d7',.35)}"/><stop offset=".48" stop-color="${color}"/><stop offset="1" stop-color="${shade(color,'#493026',.23)}"/>`;
+      paints.set(key,round?`<radialGradient id="PAINT" cx=".3" cy=".22" r=".85">${stops}</radialGradient>`:`<linearGradient id="PAINT" x1=".15" y1="0" x2=".8" y2="1">${stops}</linearGradient>`);
+    }
+    return `url(#food-paint-${key})`;
+  }
+  const p=(d,fill,stroke='#654632',w=2.1)=>`<path d="${d}" fill="${paint(fill)}" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const c=(x,y,r,fill,stroke='#654632',w=2.1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${r>5?paint(fill,true):fill}" stroke="${stroke}" stroke-width="${w}"/>`;
+  const e=(x,y,rx,ry,fill,stroke='none')=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${paint(fill,true)}" stroke="${stroke}" stroke-width="2.1"/>`;
+  const r=(x,y,w,h,fill,rx=5)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${paint(fill)}" stroke="#654632" stroke-width="2.1"/>`;
   const leaf=(x=48,y=20)=>p(`M${x} ${y}q2-16 20-12-3 16-20 12`,'#8dbf70','#496f43');
   const dots=(a,color,size=2)=>a.map(([x,y])=>c(x,y,size,color,'none')).join('');
   const shine=p('M28 42q2-8 9-10','none','#fff8df',4);
@@ -11,8 +23,10 @@
   const cup=(color,inside)=>p('M25 26h46l-6 55H31Z',color)+inside+p('M30 31v31','none','#fff8df',4);
   const scoop=(x,y,color)=>c(x,y,15,color)+p(`M${x-9} ${y-3}q1-5 6-6`,'none','#fff8e7',3);
   const art={
-    Apple:fruit('#e77d68'), Orange:fruit('#f7a04e'), Peach:fruit('#f4af8f')+p('M49 37q-8 20-1 37','none','#d47e65',2),
-    Tomato:fruit('#e36e5b')+p('m48 29-15-9 10 1 5-9 5 11 12 1-12 8Z','#7ba56a','#496f43',2),
+    Apple:fruit('#e56854')+p('M60 69q9-5 11-15','none','#c45e48',2),
+    Orange:c(48,53,32,'#f4a03e')+leaf(46,24)+p('m46 25 2-11','none','#7d6139',3)+p('M27 44q3-9 10-12','none','#ffe4a3',3)+dots([[30,57],[35,68],[47,73],[62,64],[68,49],[53,32],[25,50]],'#d88b38',1.2),
+    Peach:p('M48 31C21 8 5 45 20 67q15 17 28 16 19 0 30-22C91 33 68 12 48 31Z','#f3aa8b')+leaf(46,24)+p('M49 32q-10 24-1 44','none','#d17d65',2)+p('M26 43q2-9 9-10','none','#ffe5bf',3),
+    Tomato:p('M48 31C20 15 8 40 18 64q8 18 30 18 29 1 34-26C87 30 69 19 48 31Z','#e36e54')+p('m48 32-19-10 14 1 6-13 4 14 17-4-13 11 5 9-13-5-12 6Z','#7fa760','#496f43',1.8)+p('M27 45q3-7 8-8','none','#ffc1a0',3),
     Lemon:p('M16 47q11-30 35-24 20 2 28 22l4 6-7 5Q57 84 35 74 19 68 16 55l-4-3Z','#f9dc69')+leaf(49,23)+shine,
     Grapes:leaf(40,21)+[[34,31],[54,31],[25,46],[45,47],[65,46],[35,63],[55,64],[46,78]].map(([x,y])=>c(x,y,11,'#a08ac8')+c(x-3,y-3,2.5,'#dbc8e9','none')).join(''),
     Blueberry:[[31,44],[60,40],[48,66]].map(([x,y])=>c(x,y,19,'#7f94c9')+p(`m${x} ${y-7} 3 4 5-1-2 4 2 4-5-1-3 4-1-5-4-1 4-3Z`,'#495f93','#495f93',1)).join('')+leaf(39,23),
@@ -21,7 +35,7 @@
     Kiwi:e(48,51,33,32,'#a67e56','#654632')+e(48,49,27,27,'#b8d67b')+e(48,49,8,14,'#fff1bd')+dots([[34,33],[29,48],[35,64],[60,33],[66,49],[60,65],[48,26],[48,74]],'#4e573b'),
     Watermelon:p('M12 31h72Q80 78 48 84 16 77 12 31Z','#8cb877')+p('M19 33h58Q72 69 48 77 24 69 19 33Z','#fff0bc','none')+p('M23 33h50Q68 63 48 71 28 62 23 33Z','#ee8c81','none')+dots([[34,43],[48,54],[61,43],[39,58],[57,59]],'#775140',2.4),
     Candy:p('m31 41-20-9 4 17-4 16 21-9m32-15 20-9-4 17 4 16-21-9','#c0a1d8')+r(26,30,44,40,'#ec9bb4',13)+p('m36 32 24 35m-12-35 15 23','none','#ffdfb2',7),
-    Cookie:c(48,49,33,'#e3b678')+c(45,45,28,'#efc98e','none')+dots([[32,30],[58,32],[45,49],[26,58],[62,64],[55,47],[43,71]],'#936047',4)+dots([[40,25],[66,48],[34,67]],'#fff0c7',2),
+    Cookie:p('M48 16q11-2 20 7 15 4 12 18 7 11 0 23-3 14-17 15-13 9-25 1-17 1-21-14-8-10-2-23-1-15 12-20 8-10 21-7Z','#e2b16b')+dots([[28,34],[38,23],[65,58],[30,68],[50,75],[73,42],[55,29]],'#bd8d53',1.4)+[[33,31],[59,34],[44,51],[26,58],[62,66],[62,49],[43,71]].map(([x,y])=>p(`m${x-4} ${y-3} 6-1 2 6-7 2Z`,'#82533b','#70462f',1.2)).join('')+p('M24 43q0-9 6-13','none','#f9dca3',2.5),
     Popcorn:p('M22 42h52l-7 41H29Z','#e6b0a2')+p('m31 44 4 36m13-36v37m16-37-4 36','none','#fff0ca',8)+[[27,39],[41,33],[59,32],[73,38],[32,23],[50,20],[65,22]].map(([x,y])=>p(`M${x-8} ${y}q-4-9 4-9 6-8 11 1 9 0 5 9-8 8-20-1Z`,'#f3dd9d','#b29961',1.8)).join(''),
     Cupcake:p('m21 49 9 33h36l9-33Z','#b8cdb5')+p('m32 55 5 22m11-22v22m15-22-5 22','none','#8ca690',2)+p('M18 47q-4-13 10-17-5-11 12-14 12-18 19 4 17-1 15 14 15 4 4 16Z','#e8b2bd')+p('M31 31q16 4 31-4M25 43q23 5 45-2','none','#f9d7ce',3)+c(48,12,5,'#d17d6d'),
     Croissant:p('M13 63q-8-24 15-33 20-17 43 0 24 10 13 35-4 10-16 5l-5-14q-16-9-29 1l-6 14q-13 4-15-8Z','#deb078')+p('m30 31 6 24m11-30v26m17-22-4 26m-42-7 8 9m52-10-9 11','none','#b88753',2.5)+p('m36 31 6 16m10-18 2 15','none','#ffda9b',4),
@@ -66,7 +80,7 @@
     Hotdog:p('M19 67q-14-11 1-27l38-20q23-3 24 16-1 11-18 24L36 78q-12 5-17-11Z','#e9c08b')+p('m27 58 37-26','none','#c77565',18)+p('m24 54 10 2 1-10 12 1 2-10 12 1 4-6','none','#f6d67e',4),
     Sushi:p('M18 51q27-13 61 0v19q-29 23-61 0Z','#ede4cc')+p('m17 49 51-24 15 19-51 24Z','#edab92')+p('m30 45 9 17m6-25 9 17m6-24 10 18','none','#fce2b7',4)+p('m44 37 10-5 15 19-11 5Z','#567264'),
     Avocado:p('M45 15c20-5 17 17 28 29 27 32 2 45-24 42-29 1-41-20-21-43 11-13 4-22 17-28Z','#91af69')+p('M46 22c13-4 10 17 22 29 14 23 1 31-19 29-22 0-32-13-16-32 9-10 5-20 13-26Z','#d6d79b','none')+c(49,60,16,'#b4875f')+p('M41 53q1-5 6-5','none','#dfb88a',3),
-    Donut:e(48,52,35,31,'#d2a16b','#654632')+p('M15 47q-1-25 33-26 33-1 35 26l-8 8-9-3-7 8-9-7-9 7-10-6-7 3Z','#dfa2b7')+e(48,46,11,10,'#8f674b','#654632')+p('m29 35 4 3m28-5-2 4m11 9 4-1m-42 3-5 1m24-23v4','none','#ffe8b5',3),
+    Donut:p('M83 52a35 31 0 1 1-70 0 35 31 0 1 1 70 0ZM60 48a12 10 0 1 0-24 0 12 10 0 1 0 24 0Z','#dca15e')+p('M15 47q-1-25 33-26 33-1 35 26l-8 8-9-3-7 8-9-4-9 4-10-6-7 3ZM60 48a12 10 0 1 0-24 0 12 10 0 1 0 24 0Z','#e7a0b9')+p('m29 35 4 3m28-5-2 4m11 9 4-1m-42 3-5 1m24-23v4','none','#ffe8b5',2.5)+p('m65 62 3 3m-29 4-4 2m25-40 4 2','none','#b0d1bd',2.5)+p('M24 39q3-8 11-9','none','#ffd7dc',3),
   };
   for(const [name,key] of [['Snow Cone','SnowCone'],['Lava Cake','LavaCake'],['Cake Slice','CakeSlice']]){art[name]=art[key];delete art[key];}
   function identity(food={}){
@@ -76,7 +90,10 @@
   }
   function render(food={}){
     const {base,variant}=identity(food),drawing=art[base];
-    const image=drawing?`<svg class="food-illustration" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><ellipse cx="48" cy="85" rx="32" ry="5" fill="#291e19" opacity=".18"/><g>${drawing}</g></svg>`:'<span class="food-fallback">'+String(food.emoji||'🍽️').replace(/[&<>"']/g,'')+'</span>';
+    const prefix='food-art-'+(++serial),used=new Set();
+    const body=drawing?.replace(/url\(#food-paint-([lr][a-f\d]{6})\)/g,(_,key)=>{used.add(key);return `url(#${prefix}-${key})`;});
+    const defs=[...used].map(key=>paints.get(key).replace('PAINT',prefix+'-'+key)).join('');
+    const image=drawing?`<svg class="food-illustration" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><defs>${defs}</defs><ellipse cx="48" cy="86" rx="29" ry="4" fill="#211813" opacity=".14"/><g>${body}</g></svg>`:'<span class="food-fallback">'+String(food.emoji||'🍽️').replace(/[&<>"']/g,'')+'</span>';
     return `<span class="food-icon${variant?' food-icon-'+variant:''}" data-food-art="${art[base]?base:'unknown'}" data-food-variant="${variant||'normal'}" aria-hidden="true"><span class="food-icon-emoji">${image}</span>${variant?`<span class="food-icon-sparkles">${'<span class="food-icon-sparkle">✦</span>'.repeat(6)}</span><span class="food-variant-seal">${variant==='golden'?'✦':variant==='rainbow'?'✧':'☾'}</span>`:''}</span>`;
   }
   window.GameFoodArt={render,identity,names:Object.keys(art)};
