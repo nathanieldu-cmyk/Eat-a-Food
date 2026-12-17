@@ -110,8 +110,10 @@ test('the actual client separates gameplay from visible tab time, counts menus f
   const created={},stage=element(),document={hidden:false,hasFocus:()=>focused,head:element(),body:element(),querySelector:()=>stage,createElement(tag){const node=element();created[tag]=node;return node;},addEventListener(name,fn){events[name]=fn;}};
   const window={GameDailyModel:rules,GameDailyBridge:{snapshot:()=>({running,active:running,queuedBentos:0,packs:0}),clearControls(){},receive(){}},addEventListener(){}};
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
-  vm.runInNewContext(fs.readFileSync(path.join(root,'daily-rewards.js'),'utf8'),{window,document,location:{hostname:'127.0.0.1'},crypto:{randomUUID},performance:{now:()=>g.now()-started},setInterval:fn=>timers.push(fn),setTimeout,clearTimeout,AbortController,
+  const clientContext=vm.createContext({window,document,location:{hostname:'127.0.0.1'},crypto:{randomUUID},performance:{now:()=>g.now()-started},setInterval:fn=>timers.push(fn),setTimeout,clearTimeout,AbortController,
     fetch:async(url,options)=>g.handler(new Request('https://game.test'+url,{method:options.method,headers:{Authorization:'Bearer user_test',Origin:'https://game.test',...(options.body?{'Content-Type':'application/json'}:{})},...(options.body?{body:options.body}:{})}))});
+  vm.runInContext(fs.readFileSync(path.join(root,'reward-art.js'),'utf8'),clientContext);
+  vm.runInContext(fs.readFileSync(path.join(root,'daily-rewards.js'),'utf8'),clientContext);
   await flush();timers[0]();await flush();
   g.advance(8000);timers[0]();await flush();let value=await g.service.read('user_test');assert.equal(value.activeMs,0);assert.equal(value.tabMs,8000);
   created.button.events.click();await flush();assert.equal(created.dialog.open,true);

@@ -49,7 +49,7 @@ async function runtime(tamper = false, account = false) {
 
 test('all first-party scripts and bundled libraries are encrypted into small opaque chunks', () => {
   const names = [...read(root, 'index.html').matchAll(/<script src="([^?]+)\?/g)].map(match => match[1]);
-  assert.equal(names.length, 16);
+  assert.equal(names.length, 18);
   assert.deepEqual(Object.keys(report.scripts), ['vendor', ...names]);
   for (const [name, entry] of Object.entries(report.scripts)) {
     const code = decode(name);

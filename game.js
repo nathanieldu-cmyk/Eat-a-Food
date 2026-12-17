@@ -3782,6 +3782,7 @@
       row.appendChild(skipBtn);
       updateSkipButton();
     }
+    window.GameShopUi?.decorate();
   }
 
   function bentoTimeLeft(now = Date.now()) {
@@ -4121,7 +4122,10 @@
       button.tabIndex = selected ? 0 : -1;
       document.getElementById(`shop-${name}-panel`).hidden = !selected;
     }
-    if (resetScroll) shopModal.querySelector(".shop-panel").scrollTop = 0;
+    if (resetScroll) {
+      shopModal.querySelector(".shop-panel").scrollTop = 0;
+      window.GameShopUi?.resetScroll();
+    }
   }
 
   function openShop() {
