@@ -473,6 +473,7 @@
       bento: emptyBento(),
       discovered: { Peanut: true },
       giveawayClaims: {},
+      dailyRewards: window.GameDailyModel?.empty() || {account:"",sequence:0,bentos:0,packs:[]},
       // Keep older builds from replaying retired inventory resets and grants.
       grantedGoldenCosmicFeast: true,
       grantedRamen: true,
@@ -549,6 +550,7 @@
     next.potions = readPotionBag(parsed.potions);
     next.activePotions = readActivePotions(parsed.activePotions, parsed.readyPotions);
     next.bento = readBento(parsed.bento);
+    next.dailyRewards = window.GameDailyModel?.normalize(parsed.dailyRewards, window.GameRelics) || next.dailyRewards;
     const bentoOverflow = parsed.bento && (Number(parsed.bento.locked) || 0) + (Number(parsed.bento.ready) || 0) > BENTO_MAX_BOXES;
     next.version = SAVE_VERSION;
     const hadReady = Object.values(readPotionBag(parsed.readyPotions)).some((count) => count > 0);
@@ -1190,7 +1192,7 @@
       !inventoryModal.classList.contains("hidden") ||
       !indexModal.classList.contains("hidden") ||
       !multiModal.classList.contains("hidden") ||
-      state.relicsOpen
+      state.relicsOpen || window.GameDailyRewards?.isOpen()
     );
   }
 
@@ -3601,6 +3603,7 @@
       bento.unlockStartedAt = 0;
       changed = true;
     }
+    if (window.GameDailyModel?.fillBentos(save)) changed = true;
     return changed;
   }
 
@@ -3865,6 +3868,7 @@
       openingBoxes.push({type: type || "normal", foods: foods.map(name => ({name, emoji:tierByName[name].emoji, rarity:tierByName[name].rarity, odds:tierByName[name].odds, variant:tierByName[name].isShiny ? "rainbow" : tierByName[name].isGolden ? "gold" : "normal"}))});
       save.bento.ready -= 1;
     }
+    window.GameDailyModel?.fillBentos(save);
     persistSave();
     renderShop();
     const specialLabels = [goldBoxes ? `${goldBoxes} gold` : "", rainbowBoxes ? `${rainbowBoxes} rainbow` : ""].filter(Boolean).join(", ");
@@ -6182,7 +6186,7 @@
       closeMulti();
       return;
     }
-    if (!indexModal.classList.contains("hidden") || state.relicsOpen) return;
+    if (!indexModal.classList.contains("hidden") || state.relicsOpen || window.GameDailyRewards?.isOpen()) return;
     const name = e.key.toLowerCase();
     if (!MOVE_KEYS.has(name)) return;
     const typing = e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT");
@@ -6213,6 +6217,36 @@
   });
 
   window.GameWeather?.setPersonalWeather?.(() => ["shadow","rainbow","gold"].find(type=>boostStacks(type)) || null);
+  window.GameDailyBridge = {
+    snapshot: () => ({active: !!view && state.running && !lobbyBlocked() && !settingsDialog.open,
+      running: state.running, queuedBentos: save.dailyRewards.bentos,
+      packs: save.dailyRewards.packs.reduce((total, group) => total + group.results.length, 0)}),
+    clearControls: () => { moveKeys.clear(); resetTouchControls(); },
+    receive: (receipt, account) => {
+      if (saveReloading) throw Error("Your account progress is updating. Reopen Daily Rewards when it finishes.");
+      const next = JSON.parse(JSON.stringify(save));
+      const added = window.GameDailyModel.applyReceipt(next, receipt, account, window.GameRelics);
+      if (!writeSave(next)) throw Error("Your reward could not be saved. Try again.");
+      Object.assign(save, next);
+      renderDiamonds(); renderPotionStatus();
+      if (!shopModal.classList.contains("hidden")) renderShop();
+      if (added) window.GameSfx?.play("collect");
+      return added;
+    },
+    openPacks: () => {
+      if (state.running || window.GameRelicOpening?.isOpen()) return false;
+      const next = JSON.parse(JSON.stringify(save));
+      const group = window.GameDailyModel.openPacks(next, window.GameRelics);
+      if (!group) return false;
+      if (!writeSave(next)) throw Error("Your free packs could not be saved. Try again.");
+      Object.assign(save, next); refreshPlayerRelics();
+      if (state.relicsOpen) renderRelics();
+      const counts = group.results.map(keys => keys.map(key => save.relics.items[key]));
+      if (group.results.length === 1) window.GameRelicOpening?.show(group.results[0], group.pack, counts[0]);
+      else window.GameRelicOpening?.showBatch(group.results, group.pack, counts);
+      return true;
+    },
+  };
   window.GameGiveaway = { claim: claimRainbowPepper, claimAccountGift };
   window.GameTutorialApi = {
     snapshot: () => ({step: save.tutorial.step, running: state.running, foods: state.foodsEarned,

@@ -49,7 +49,7 @@ async function runtime(tamper = false, account = false) {
 
 test('all first-party scripts and bundled libraries are encrypted into small opaque chunks', () => {
   const names = [...read(root, 'index.html').matchAll(/<script src="([^?]+)\?/g)].map(match => match[1]);
-  assert.equal(names.length, 14);
+  assert.equal(names.length, 16);
   assert.deepEqual(Object.keys(report.scripts), ['vendor', ...names]);
   for (const [name, entry] of Object.entries(report.scripts)) {
     const code = decode(name);
@@ -64,7 +64,7 @@ test('all first-party scripts and bundled libraries are encrypted into small opa
   }
   assert.ok(report.scripts['game.js'].parts.length > 1);
   assert.ok(report.scripts.vendor.parts.length > 1);
-  assert.doesNotMatch(html, /weather\.js|foods\.js|game\.js|vendor\/|importmap/);
+  assert.doesNotMatch(html, /weather\.js|foods\.js|game\.js|daily-rewards|daily-data|Daily Rewards|vendor\/|importmap/);
 });
 
 test('only the index and opaque runtime assets are deployed; no source or private build report leaks', () => {
@@ -169,4 +169,23 @@ test('fresh encryption is randomized without changing plaintext', () => {
   assert.notEqual(first.key, second.key);
   assert.equal(open(first.data, first.key), source.toString());
   assert.equal(open(second.data, second.key), source.toString());
+});
+
+test('daily model, labels and encrypted API replies are protected without changing the reward schedule', async () => {
+  const context = vm.createContext({window: {}, Math});
+  vm.runInContext(decode('daily-data.js'), context, {timeout: 10000});
+  const rules = require('../daily-data.js');
+  assert.deepEqual(plain(context.window.GameDailyModel.schedule), rules.schedule);
+  assert.equal(context.window.GameDailyModel.ACTIVE_MS, 180000);
+  for (const name of ['daily-data.js', 'daily-rewards.js']) {
+    for (const file of report.scripts[name].parts) {
+      const bytes = fs.readFileSync(path.join(output, file));
+      assert.ok(!bytes.includes(Buffer.from('Daily Rewards')));
+      assert.ok(!bytes.includes(Buffer.from('diamonds')));
+    }
+  }
+  const {encodeDaily} = await import('../lib/daily-codec.mjs');
+  const loaded = await runtime(); await loaded.api.ready;
+  const value = {day: 31, reward: {diamonds: 1500}, activeMs: 180000};
+  assert.deepEqual(plain(await loaded.api.json(encodeDaily(value), rules.route)), value);
 });

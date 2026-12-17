@@ -28,14 +28,19 @@ function obfuscate(source, seed) {
 function build({root, output = path.join(root, 'dist'), transform = (_, source) => source, report = true}) {
   const read = name => transform('/' + name, fs.readFileSync(path.join(root, name), 'utf8'));
   let html = read('index.html');
-  const scriptPattern = /<script\s+src="([^"?]+)(?:\?[^\"]*)?"\s*><\/script>/g;
+  const scriptPattern = /<script\s+src="([^"?]+)(?:\?[^\"]*)?"\s*>\s*<\/script>/gi;
+  const scriptTags = html.replace(/<script type="importmap">[\s\S]*?<\/script>/i, '').match(/<script\b/gi) || [];
   const scripts = [...html.matchAll(scriptPattern)].map(match => match[1]);
-  if (!scripts.includes('game.js') || new Set(scripts).size !== scripts.length) throw new Error('Unexpected runtime scripts');
+  if (scriptTags.length !== scripts.length || !scripts.includes('game.js') || new Set(scripts).size !== scripts.length) {
+    throw new Error('Every gameplay script must use an external classic entry so the production build can encrypt it');
+  }
   const version = html.match(/game\.js\?v=(\d+)/)?.[1];
   if (!version) throw new Error('Missing game release version');
   const slot = '__' + randomBytes(12).toString('hex');
   const dependencySlot = '__' + randomBytes(12).toString('hex');
   const manifest = {assets: {}, feeds: {}, programs: []};
+  const dailyRoute = require('../daily-data.js').route;
+  manifest.feeds[dailyRoute] = createHash('sha256').update('eaf-client-daily-v1').digest('base64');
   const details = {slot, dependencySlot, scripts: {}, feeds: {}, assets: manifest.assets};
   fs.rmSync(output, {recursive: true, force: true});
   fs.mkdirSync(path.join(output, 'assets'), {recursive: true});
@@ -113,6 +118,7 @@ function build({root, output = path.join(root, 'dist'), transform = (_, source) 
       const feed = manifest.assets[name === 'weather.js' ? 'weather-event.json' : 'giveaway-event.json'];
       source = replaceOnce(source, 'await response.json()', `await window[${JSON.stringify(slot)}].json(response, ${JSON.stringify(feed)})`);
     }
+    if (name === 'daily-rewards.js') source = replaceOnce(source, 'await response.json()', `await window[${JSON.stringify(slot)}].json(response, ${JSON.stringify(dailyRoute)})`);
     program(name, replaceAssets(source));
   }
   const sealed = seal(Buffer.from(JSON.stringify(manifest)));
