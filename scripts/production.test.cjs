@@ -2,60 +2,128 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const {createDecipheriv} = require('node:crypto');
 const {test} = require('node:test');
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'dist');
+const report = JSON.parse(fs.readFileSync(path.join(root, '.build/protection.json')));
 const read = (dir, name) => fs.readFileSync(path.join(dir, name), 'utf8');
 const html = read(output, 'index.html');
 const plain = value => JSON.parse(JSON.stringify(value));
-const scripts = [...html.matchAll(/<script\s+src="([^"?]+)(?:\?[^\"]*)?"\s*><\/script>/g)].map(match => match[1]);
-
-test('every game script is transformed, parses and has no source maps', () => {
-  assert.equal(scripts.length, 14);
-  for (const name of scripts) {
-    const built = read(output, name);
-    assert.notEqual(built, read(root, name), name);
-    assert.ok(built.includes('_0x'), `Expected obfuscated identifiers in ${name}`);
-    assert.doesNotMatch(built, /sourceMappingURL|sourceURL=/);
-    new vm.Script(built, {filename: name});
+function open(data, key) {
+  const decipher = createDecipheriv('aes-256-gcm', Buffer.from(key, 'base64'), data.subarray(0, 12));
+  decipher.setAuthTag(data.subarray(-16));
+  return Buffer.concat([decipher.update(data.subarray(12, -16)), decipher.final()]).toString('utf8');
+}
+function decode(name) {
+  const entry = report.scripts[name];
+  return open(Buffer.concat(entry.parts.map(file => fs.readFileSync(path.join(output, file)))), entry.key);
+}
+function load(built = false) {
+  const context = vm.createContext({window: {}, Math, TextDecoder, TextEncoder, atob, btoa, crypto: require('node:crypto')});
+  for (const name of ['foods.js', 'relics.js', 'relic-opening.js']) {
+    vm.runInContext(built ? decode(name) : read(root, name), context, {filename: name, timeout: 10000});
   }
-  assert.doesNotMatch(read(output, 'game.js'), /function (loadSave|pullFood|awardRunFood|buyRelicPack)\(/);
+  return context.window;
+}
+async function runtime(tamper = false, account = false) {
+  const executed = [];
+  let active = 0, peak = 0;
+  const context = vm.createContext({
+    window: account ? {FOOD_ARCADE_CLOUD: {trackStats: true, game: 'eat-a-food'}} : {}, TextDecoder, TextEncoder, Uint8Array, atob, btoa,
+    console: {error() {}},
+    Function: function(source) { new vm.Script(source); return () => executed.push(source); },
+    fetch: async url => {
+      active++; peak = Math.max(peak, active);
+      await new Promise(resolve => setImmediate(resolve));
+      const data = Buffer.from(fs.readFileSync(path.join(output, url)));
+      if (tamper && url === report.scripts['game.js'].parts[0]) data[0] ^= 1;
+      active--;
+      return {ok: true, arrayBuffer: async () => Uint8Array.from(data).buffer};
+    },
+  });
+  vm.runInContext(read(output, report.entry), context, {timeout: 10000});
+  const api = context.window[report.slot];
+  return {api, executed, peak: () => peak};
+}
+
+test('all first-party scripts and bundled libraries are encrypted into small opaque chunks', () => {
+  const names = [...read(root, 'index.html').matchAll(/<script src="([^?]+)\?/g)].map(match => match[1]);
+  assert.equal(names.length, 14);
+  assert.deepEqual(Object.keys(report.scripts), ['vendor', ...names]);
+  for (const [name, entry] of Object.entries(report.scripts)) {
+    const code = decode(name);
+    new vm.Script(code);
+    if (name !== 'vendor') assert.notEqual(code, read(root, name));
+    for (const file of entry.parts) {
+      assert.match(file, /^assets\/[a-f0-9]{32}\.bin$/);
+      assert.ok(fs.statSync(path.join(output, file)).size <= 32768);
+      assert.ok(!fs.readFileSync(path.join(output, file)).includes(Buffer.from('function loadSave')));
+    }
+    assert.equal(fs.existsSync(path.join(output, name)), false);
+  }
+  assert.ok(report.scripts['game.js'].parts.length > 1);
+  assert.ok(report.scripts.vendor.parts.length > 1);
+  assert.doesNotMatch(html, /weather\.js|foods\.js|game\.js|vendor\/|importmap/);
 });
 
-test('deployment contains only runtime assets, with no original sources or project tools', () => {
-  const allowed = new Set([...scripts, 'index.html', 'style.css', 'relic-art.svg', 'relic-pack.svg', 'secret-pack.svg', 'weather-event.json', 'giveaway-event.json']);
-  for (const entry of fs.readdirSync(output, {withFileTypes: true})) {
-    if (entry.isDirectory()) assert.ok(['models', 'audio', 'vendor'].includes(entry.name), entry.name);
-    else assert.ok(allowed.has(entry.name), entry.name);
-  }
-  for (const name of ['tests', 'scripts', 'node_modules', '.git', 'package.json', 'package-lock.json', 'trailer.html', 'render_trailer.py', 'FRONTEND-PROTECTION.md']) {
-    assert.equal(fs.existsSync(path.join(output, name)), false, name);
-  }
-  for (const name of fs.readdirSync(output, {recursive: true})) assert.doesNotMatch(name, /\.map$/);
+test('only the index and opaque runtime assets are deployed; no source or private build report leaks', () => {
+  assert.deepEqual(fs.readdirSync(output).sort(), ['assets', 'index.html']);
+  const files = fs.readdirSync(path.join(output, 'assets'));
+  for (const name of files) assert.match(name, /^[a-f0-9]{32}\.(bin|js|css|svg|glb|mp3|ogg|wav|txt)$/);
+  assert.deepEqual(files.filter(name => name.endsWith('.js')), [path.basename(report.entry)]);
+  const bootstrap = read(output, report.entry);
+  assert.match(bootstrap, /_0x/);
+  assert.doesNotMatch(bootstrap, /sourceMappingURL|sourceURL=|weather-event|giveaway-event|royal|steak/i);
   assert.equal(JSON.parse(read(root, 'vercel.json')).outputDirectory, 'dist');
 });
 
-test('script ordering and versions are preserved for multiplayer updates and saves', () => {
-  assert.equal(html, read(root, 'index.html'));
-  assert.match(html, /game\.js\?v=\d+/);
+test('HTML references exist and release detection survives opaque filenames', () => {
   for (const [, url] of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
     if (/^(https?:|data:|#)/.test(url)) continue;
     assert.ok(fs.existsSync(path.join(output, url.split(/[?#]/)[0])), url);
   }
-  assert.equal(read(output, 'giveaway-event.json'), read(root, 'giveaway-event.json'));
-  assert.equal(read(output, 'weather-event.json'), read(root, 'weather-event.json'));
+  const version = read(root, 'index.html').match(/game\.js\?v=(\d+)/)[1];
+  assert.ok(html.includes(`data-game-version="${version}"`));
+  assert.match(read(root, 'game.js'), /data-game-version/);
+  assert.equal([...html.matchAll(/<script src=/g)].length, 1);
 });
 
-function load(dir) {
-  const context = vm.createContext({window: {}, Math, TextDecoder, atob});
-  for (const name of ['foods.js', 'relics.js', 'relic-opening.js']) {
-    vm.runInContext(read(dir, name), context, {filename: name, timeout: 10000});
-  }
-  return context.window;
-}
+test('encrypted loader downloads with bounded parallelism and executes in original order', async () => {
+  const loaded = await runtime();
+  await loaded.api.ready;
+  assert.deepEqual(loaded.executed, Object.keys(report.scripts).map(decode));
+  assert.ok(loaded.peak() <= 8 && loaded.peak() > 1);
+  const model = Object.keys(report.assets).find(name => name.endsWith('.glb'));
+  assert.equal(loaded.api.asset(model + '?v=1'), report.assets[model] + '?v=1');
+  assert.equal(loaded.api.asset('/api/relic-shop'), '/api/relic-shop');
+});
 
-test('protected food definitions and relic save normalization match editable source', () => {
-  const source = load(root), built = load(output);
+test('a changed chunk fails authentication before any game program runs', async () => {
+  const loaded = await runtime(true);
+  await assert.rejects(loaded.api.ready);
+  assert.equal(loaded.executed.length, 0);
+});
+
+test('account loader keeps its existing analytics without starting a duplicate tracker', async () => {
+  const loaded = await runtime(false, true); await loaded.api.ready;
+  assert.deepEqual(loaded.executed, Object.keys(report.scripts).filter(name => name !== 'playtime.js').map(decode));
+});
+
+test('encrypted weather and giveaway feeds preserve every field and reject changes', async () => {
+  const loaded = await runtime(); await loaded.api.ready;
+  for (const [name, entry] of Object.entries(report.feeds)) {
+    const data = fs.readFileSync(path.join(output, entry.file));
+    const response = {arrayBuffer: async () => Uint8Array.from(data).buffer};
+    assert.deepEqual(plain(await loaded.api.json(response, entry.file)), JSON.parse(read(root, name)));
+    data[15] ^= 1;
+    await assert.rejects(loaded.api.json(response, entry.file));
+    assert.equal(fs.existsSync(path.join(output, name)), false);
+  }
+});
+
+test('food definitions, relic normalization, odds and reveal timing match editable source', () => {
+  const source = load(), built = load(true);
   assert.deepEqual(plain(built.FOOD_LIST), plain(source.FOOD_LIST));
   assert.deepEqual(plain(built.GameRelics.config), plain(source.GameRelics.config));
   assert.deepEqual(plain(built.GameRelics.relics), plain(source.GameRelics.relics));
@@ -65,34 +133,8 @@ test('protected food definitions and relic save normalization match editable sou
   assert.deepEqual(plain(built.GameRelicReveal.revealTimings), plain(source.GameRelicReveal.revealTimings));
 });
 
-test('food names, stat keys and full numeric rows are absent from the encrypted production table', () => {
-  const built = read(output, 'foods.js');
-  const source = load(root).FOOD_LIST;
-  for (const food of source) {
-    assert.ok(!built.includes(JSON.stringify(food)), `${food.name}: exposed row`);
-    for (const key of Object.keys(food)) {
-      assert.ok(!built.includes(JSON.stringify(key) + ':'), `${food.name}: exposed ${key}`);
-    }
-    assert.ok(!built.includes(JSON.stringify(food.name)), `${food.name}: exposed name`);
-    assert.ok(!built.includes(JSON.stringify(food.model)), `${food.name}: exposed model`);
-  }
-  assert.doesNotMatch(built, /name:\s*["']Apple["']|speed:\s*0\.91|odds:\s*25/);
-});
-
-test('fresh food-data encryption changes its payload while preserving every food value exactly', () => {
-  const protectFoods = require('./protect-foods.cjs');
-  const source = read(root, 'foods.js');
-  const first = protectFoods(source), second = protectFoods(source);
-  assert.notEqual(first, second);
-  for (const code of [first, second]) {
-    const context = vm.createContext({window: {}, TextDecoder, atob});
-    vm.runInContext(code, context, {timeout: 10000});
-    assert.deepEqual(plain(context.window.FOOD_LIST), plain(load(root).FOOD_LIST));
-  }
-});
-
-test('protected pack purchases, rolls, equipment effects and diamond rewards match source', () => {
-  const source = load(root).GameRelics, built = load(output).GameRelics;
+test('protected pack purchases, rolls, equipment effects and rewards match source', () => {
+  const source = load().GameRelics, built = load(true).GameRelics;
   for (const pack of source.packs) {
     const sourceSave = {diamonds: 1000000, inventory: {Peanut: 1}, relics: source.emptySave()};
     const builtSave = plain(sourceSave);
@@ -101,23 +143,30 @@ test('protected pack purchases, rolls, equipment effects and diamond rewards mat
       assert.deepEqual(plain(builtSave), plain(sourceSave));
     }
   }
-  for (const relic of source.relics) {
-    assert.deepEqual(plain(built.effectsForKey(relic.key)), plain(source.effectsForKey(relic.key)));
+  for (const relic of source.relics) assert.deepEqual(plain(built.effectsForKey(relic.key)), plain(source.effectsForKey(relic.key)));
+});
+
+test('save encryption still interoperates and rejects tampered backups', () => {
+  function cipher(built) {
+    const context = vm.createContext({window: {}, TextEncoder, TextDecoder, btoa, atob, crypto: require('node:crypto')});
+    vm.runInContext(built ? decode('save-crypto.js') : read(root, 'save-crypto.js'), context, {timeout: 10000});
+    return context.window.GameSaveCrypto;
+  }
+  const source = cipher(false), built = cipher(true), value = '{"inventory":{"Peanut":3},"diamonds":123,"label":"🍱"}';
+  for (const purpose of ['backup', 'storage']) {
+    assert.equal(built.open(source.seal(value, purpose), purpose), value);
+    assert.equal(source.open(built.seal(value, purpose), purpose), value);
+    const code = built.seal(value, purpose), data = Buffer.from(code.slice(5), 'base64url'); data[30] ^= 1;
+    assert.throws(() => built.open('EAF2.' + data.toString('base64url'), purpose));
   }
 });
 
-test('protected save encryption interoperates with source and still rejects tampered data', () => {
-  function cipher(dir) {
-    const context = vm.createContext({window:{},TextEncoder,TextDecoder,btoa,atob,crypto:require('node:crypto')});
-    vm.runInContext(read(dir,'save-crypto.js'),context,{timeout:10000});
-    return context.window.GameSaveCrypto;
-  }
-  const source=cipher(root),built=cipher(output),plain='{"inventory":{"Peanut":3},"diamonds":123,"label":"🍱"}';
-  for(const purpose of ['backup','storage']) {
-    const code=source.seal(plain,purpose);
-    assert.equal(built.open(code,purpose),plain);
-    assert.equal(source.open(built.seal(plain,purpose),purpose),plain);
-    const bytes=Buffer.from(code.slice(5),'base64url'); bytes[30]^=1;
-    assert.throws(()=>built.open('EAF2.'+bytes.toString('base64url'),purpose));
-  }
+test('fresh encryption is randomized without changing plaintext', () => {
+  const {seal} = require('./protect-build.cjs');
+  const source = Buffer.from(read(root, 'weather.js'));
+  const first = seal(source), second = seal(source);
+  assert.notDeepEqual(first.data, second.data);
+  assert.notEqual(first.key, second.key);
+  assert.equal(open(first.data, first.key), source.toString());
+  assert.equal(open(second.data, second.key), source.toString());
 });

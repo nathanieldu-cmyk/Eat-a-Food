@@ -2,6 +2,8 @@
   const saveCrypto = window.GameSaveCrypto;
   delete window.GameSaveCrypto;
   const GAME_VERSION = (() => {
+    const release = document.querySelector?.('meta[data-game-version]')?.getAttribute('data-game-version');
+    if (release) return Number(release) || 0;
     const src = (document.currentScript && document.currentScript.src) || "";
     const match = src.match(/[?&]v=(\d+)/);
     return match ? Number(match[1]) : 0;
@@ -5695,8 +5697,8 @@
   async function latestVersion() {
     try {
       const res = await fetch(`index.html?check=${Date.now()}`, { cache: "no-store" });
-      const match = (await res.text()).match(/game\.js\?v=(\d+)/);
-      return match ? Number(match[1]) : 0;
+      const match = (await res.text()).match(/data-game-version="(\d+)"|game\.js\?v=(\d+)/);
+      return match ? Number(match[1] || match[2]) : 0;
     } catch (err) {
       return 0;
     }
