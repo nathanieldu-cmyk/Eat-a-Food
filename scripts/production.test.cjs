@@ -176,7 +176,7 @@ test('daily model, labels and encrypted API replies are protected without changi
   vm.runInContext(decode('daily-data.js'), context, {timeout: 10000});
   const rules = require('../daily-data.js');
   assert.deepEqual(plain(context.window.GameDailyModel.schedule), rules.schedule);
-  assert.equal(context.window.GameDailyModel.ACTIVE_MS, 180000);
+  assert.equal(context.window.GameDailyModel.ACTIVE_MS, 60000);
   for (const name of ['daily-data.js', 'daily-rewards.js']) {
     for (const file of report.scripts[name].parts) {
       const bytes = fs.readFileSync(path.join(output, file));
@@ -186,6 +186,6 @@ test('daily model, labels and encrypted API replies are protected without changi
   }
   const {encodeDaily} = await import('../lib/daily-codec.mjs');
   const loaded = await runtime(); await loaded.api.ready;
-  const value = {day: 31, reward: {diamonds: 1500}, activeMs: 180000};
+  const value = {day: 31, reward: {diamonds: 1000}, activeMs: 60000};
   assert.deepEqual(plain(await loaded.api.json(encodeDaily(value), rules.route)), value);
 });
