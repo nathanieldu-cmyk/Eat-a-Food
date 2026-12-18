@@ -1,5 +1,33 @@
 (() => {
+  function enableInventoryDrag(scroller){
+    if(!scroller)return;
+    let drag=null,suppressClick=false;
+    function finish(event){
+      if(!drag||event?.pointerId!==undefined&&event.pointerId!==drag.id)return;
+      const id=drag.id;drag=null;scroller.classList.remove('inventory-dragging');
+      if(scroller.hasPointerCapture?.(id))scroller.releasePointerCapture(id);
+    }
+    scroller.addEventListener('pointerdown',event=>{
+      suppressClick=false;
+      if(event.pointerType!=='mouse'||event.button!==0||event.target.closest('button,a,input,select,textarea,summary,[contenteditable]'))return;
+      const rect=scroller.getBoundingClientRect();
+      if(event.clientX>=rect.left+scroller.clientLeft+scroller.clientWidth)return;
+      drag={id:event.pointerId,y:event.clientY,top:scroller.scrollTop};
+      event.preventDefault();scroller.setPointerCapture(event.pointerId);
+    });
+    scroller.addEventListener('pointermove',event=>{
+      if(!drag||event.pointerId!==drag.id)return;
+      const distance=drag.y-event.clientY;
+      if(!suppressClick&&Math.abs(distance)<4)return;
+      suppressClick=true;scroller.classList.add('inventory-dragging');
+      scroller.scrollTop=drag.top+distance;event.preventDefault();
+    });
+    for(const event of ['pointerup','pointercancel','lostpointercapture'])scroller.addEventListener(event,finish);
+    scroller.addEventListener('click',event=>{if(suppressClick&&event.detail!==0){suppressClick=false;event.preventDefault();event.stopPropagation();}},{capture:true});
+    window.addEventListener('blur',()=>finish());
+  }
   const art=window.GameRewardArt;if(!art)return;
+  enableInventoryDrag(document.getElementById('inventory-scroll'));
   for(const [id,kicker,symbol] of [['inventory','Your collection','bag'],['craft','The workshop','star'],['relic','The treasure room','gem']]){
     const modal=document.getElementById(id+'-modal');if(!modal)continue;modal.classList.add('collection-modal');
     const panel=modal.querySelector('[role="dialog"]'),header=panel.querySelector('.inv-header'),title=header.querySelector('h2'),close=header.querySelector('button');
@@ -17,6 +45,7 @@
     }
   }
   const style=document.createElement('style');style.textContent=`
+    #inventory-modal #inventory-scroll{scroll-behavior:auto;overflow-anchor:none;scrollbar-gutter:stable;will-change:scroll-position;transform:translateZ(0);touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}#inventory-modal #inventory-scroll.inventory-dragging{cursor:grabbing}#inventory-modal #inventory-scroll.inventory-dragging .food-icon-sparkle,#inventory-modal #inventory-scroll.inventory-dragging .food-icon:before{animation-play-state:paused}#inventory-modal #inventory-scroll .inv-item{content-visibility:auto;contain-intrinsic-size:auto 242px}#inventory-modal #inventory-scroll button{cursor:pointer}@media(max-width:560px){#inventory-modal #inventory-scroll .inv-item{contain-intrinsic-size:auto 235px}}
     .food-icon:has(.food-illustration) .food-icon-sparkle{font-size:.25em;text-shadow:0 0 .3em var(--sparkle-glow)}.food-icon-shadow:has(.food-illustration)::before{inset:0;background:radial-gradient(ellipse,#1a102e66 10%,#8e64b744 45%,transparent 72%)}
     .food-illustration{display:block;width:100%;height:100%;overflow:visible}.food-icon .food-icon-emoji{transition:transform .15s}.food-variant-seal{position:absolute;z-index:3;right:-9%;bottom:-3%;display:grid;place-items:center;width:25%;height:29%;min-width:9px;border-radius:50%;border:1px solid #ffe8b066;background:#674c2e;color:#ffe4a0;font-size:.32em;line-height:1}.food-icon-rainbow .food-variant-seal{background:linear-gradient(135deg,#a977ae,#639f9a);color:#fff4c4}.food-icon-shadow .food-variant-seal{background:#50396d;color:#e2c2ff}.food-icon-golden .food-illustration{filter:drop-shadow(0 0 3px #e4bd5c55)}.food-icon-rainbow .food-illustration{filter:drop-shadow(0 0 3px #a3dde755)}.food-icon-shadow .food-illustration{filter:drop-shadow(0 0 4px #a77cce77)}
     .collection-modal{padding:14px;background:#160f0bd9;backdrop-filter:blur(4px)}#inventory-modal.collection-modal{place-items:center}.collection-modal .collection-panel{width:min(1060px,100%);height:auto;max-height:calc(100dvh - 28px);padding:0;border:1px solid #e6bd7a;border-radius:25px;background:#2a201b;color:#ffefda;box-shadow:0 24px 90px #000a,inset 0 0 0 4px #e8b66b12;font:700 13px Nunito,sans-serif;gap:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#947044 #211813}.collection-modal .collection-panel h2,.collection-modal .collection-panel h3,.collection-modal .collection-panel h4{font-family:Fredoka,sans-serif;font-weight:500;line-height:1.2}.collection-modal button,.collection-modal summary{touch-action:manipulation}.collection-modal button:focus-visible,.collection-modal summary:focus-visible,.collection-modal select:focus-visible{outline:3px solid #a3e7d1;outline-offset:3px}.collection-modal .collection-header{display:flex;gap:13px;align-items:center;padding:17px 23px;background:radial-gradient(ellipse at 10% 0,#b3884944,transparent 65%),linear-gradient(110deg,#493325,#34271f);border-bottom:1px solid #b8915b50;flex:none}.collection-brand{display:grid;place-items:center;width:52px;height:52px;flex:none;border:1px solid #edce8d66;border-radius:16px;background:linear-gradient(145deg,#b58b4e55,#2b211b);color:#c2e6c4;box-shadow:inset 0 1px 0 #fff2}.collection-brand svg{width:29px;height:29px}.collection-heading{flex:1;min-width:0}.collection-kicker{display:block;font-size:10px;font-weight:900;letter-spacing:.13em;text-transform:uppercase;color:#e9c78b;margin-bottom:4px}.collection-modal .collection-header h2{font-size:29px;margin:0;color:#ffefda}.collection-modal .collection-close{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid #e2c8a34d;border-radius:12px;background:#ffffff0b;color:#f8e4c6;font:800 12px Nunito,sans-serif;cursor:pointer}.collection-close svg{width:17px;height:17px}.collection-wallet{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #a7d2d037;border-radius:12px;padding:10px 12px;color:#bcf0ec;background:#8ad0d609;font:500 16px Fredoka,sans-serif;min-width:0;overflow-wrap:anywhere}.collection-wallet svg{width:23px;height:23px;flex:none}.collection-wallet strong{font-weight:500}
