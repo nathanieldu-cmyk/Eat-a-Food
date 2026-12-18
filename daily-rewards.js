@@ -2,7 +2,7 @@
   const rules=window.GameDailyModel,game=window.GameDailyBridge,artwork=window.GameRewardArt;
   if(!rules||!game||!artwork)return;
   const {icon:uiIcon,theme,illustration}=artwork;
-  const local=['localhost','127.0.0.1'].includes(location.hostname),url=(local?'':'https://eat-a-food-eta.vercel.app')+rules.route;
+  const local=['localhost','127.0.0.1'].includes(location.hostname),url=(local?'':'https://eat-a-food.vercel.app')+rules.route;
   const button=document.createElement('button');button.className='daily-button';button.type='button';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','daily-dialog');
   button.innerHTML=`${illustration({gift:true})}<span class="daily-button-copy"><strong>Daily</strong><span>Rewards</span></span><span class="daily-button-badge" data-button-status>Daily treats</span>`;
   document.querySelector('.stage').appendChild(button);

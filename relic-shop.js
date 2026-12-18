@@ -1,5 +1,5 @@
 (() => {
-  const api=location.hostname==='localhost'||location.hostname==='127.0.0.1'?'/api/relic-shop':'https://eat-a-food-eta.vercel.app/api/relic-shop';
+  const api=location.hostname==='localhost'||location.hostname==='127.0.0.1'?'/api/relic-shop':'https://eat-a-food.vercel.app/api/relic-shop';
   const listeners=new Set();let current=null,receivedAt=0,loading=null,busy=false,error='',receiver=null,canPurchase=null,recovering=false,retryAt=0;
   const memoryNow=()=>performance.now();
   const serverNow=()=>current?current.serverNow+memoryNow()-receivedAt:Date.now();

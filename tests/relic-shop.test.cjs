@@ -80,6 +80,7 @@ test('insufficient diamonds or malformed receipt results leave currency and inve
 });
 test('API authentication, origin checks, input limits, and server availability fail closed',async()=>{
  const g=await setupShop();assert.equal((await g.request(null)).status,401);assert.equal((await g.request('alice',null,'https://unrelated.test')).status,403);
+ for(const origin of ['https://eat-a-food.vercel.app','https://eat-a-food-eta.vercel.app']){const r=await g.request('alice',null,origin);assert.equal(r.status,200);assert.equal(r.headers.get('Access-Control-Allow-Origin'),origin);}
  const response=await g.request('alice');assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'private, no-store');assert.ok(!JSON.stringify(await response.json()).includes('alice'));
  assert.equal((await g.request('alice',{action:'purchase',requestId:'bad',slot:1,packId:'common',quantity:1})).status,400);
  assert.equal((await g.request('alice',{action:'unknown'})).status,400);

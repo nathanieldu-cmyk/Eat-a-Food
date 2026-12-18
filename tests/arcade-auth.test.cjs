@@ -11,6 +11,7 @@ const setup=(async()=>{
 test('shop identity comes from a verified existing Clerk account session',async()=>{
  const g=await setup;assert.equal(await g.verify(g.request(await g.token())),'user_test');assert.equal(await g.verify(g.request()),null);
  assert.equal(await g.verify(g.request(await g.token({azp:'https://play-food-arcade.vercel.app'}))),'user_test');
+ assert.equal(await g.verify(g.request(await g.token({azp:'https://eat-a-food.vercel.app'}))),'user_test');
 });
 test('untrusted origins, pending sessions, unsigned identifiers and expired JWTs cannot select a stock account',async()=>{
  const g=await setup;

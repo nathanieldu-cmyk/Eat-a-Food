@@ -85,6 +85,7 @@ test('three free Common packs preserve nine rolled relics until opened and never
 });
 test('handler requires account authentication, permitted origins and valid input',async()=>{
   const g=await setup(),make=(body,auth='user_test',origin='https://game.test')=>new Request('https://game.test'+rules.route,{method:body?'POST':'GET',headers:{...(auth?{Authorization:'Bearer '+auth}:{}),...(origin?{Origin:origin}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  for(const origin of ['https://eat-a-food.vercel.app','https://eat-a-food-eta.vercel.app']){const r=await g.handler(make(null,'user_test',origin));assert.equal(r.status,200);assert.equal(r.headers.get('Access-Control-Allow-Origin'),origin);}
   assert.equal((await g.handler(make(null,''))).status,401);assert.equal((await g.handler(make(null,'user_test','https://evil.test'))).status,403);
   assert.equal((await g.handler(make({action:'claim',requestId:randomUUID()},'user_test',null))).status,403);
   assert.equal((await g.handler(make({action:'heartbeat',active:true,sessionId:'bad'}))).status,400);
