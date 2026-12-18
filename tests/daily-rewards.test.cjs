@@ -14,7 +14,7 @@ test('the exact thirty-day schedule, milestone contents and unlimited reward mat
   assert.deepEqual(rules.schedule,[100,200,{bento:1},300,500,{pack:'common',quantity:3},700,800,{pack:'uncommon',quantity:1},1000,1150,1300,{potion:'gold'},1500,1700,1850,{pack:'rare',quantity:1},2000,2250,2500,{potion:'rainbow'},2750,3000,3250,{pack:'epic',quantity:1},3500,3650,3800,4000,{potion:'shadow',diamonds:2500}].map(value=>typeof value==='number'?{diamonds:value}:value));
   assert.deepEqual(rules.rewardFor(31),{diamonds:1000});assert.deepEqual(rules.rewardFor(400),{diamonds:1000});
 });
-test('first claim has no waiting period but needs one server-measured minute of gameplay',async()=>{
+test('first claim has no waiting period but needs one server-measured minute in the tab',async()=>{
   const g=await setup(),first=await g.service.read('user_test');assert.equal(first.day,1);assert.equal(first.availableAt,g.now());
   await assert.rejects(g.service.claim('user_test',{requestId:randomUUID()}),/one minute/);
   const id=randomUUID();await g.service.heartbeat('user_test',{sessionId:id,active:true});g.advance(179999);
@@ -103,7 +103,7 @@ test('the actual game receiver saves atomically before delivery and remains idem
   assert.equal(context.window.GameDailyBridge.receive(claim,account),false);assert.equal(s.diamonds,100);
 });
 
-test('the actual client separates gameplay from visible tab time, counts menus for the bonus, and pauses hidden tabs',async()=>{
+test('the actual client counts an unfocused lobby and open menus for both timers and pauses hidden tabs',async()=>{
   const g=await setup(),started=g.now(),timers=[],events={};await seedRecurring(g);
   function element(){const children=new Map();return {dataset:{},open:false,events:{},setAttribute(){},appendChild(){},replaceChildren(){},addEventListener(name,fn){this.events[name]=fn;},showModal(){this.open=true;},close(){this.open=false;},querySelector(selector){if(!children.has(selector))children.set(selector,element());return children.get(selector);}};}
   let focused=false,running=false;
@@ -115,19 +115,19 @@ test('the actual client separates gameplay from visible tab time, counts menus f
   vm.runInContext(fs.readFileSync(path.join(root,'reward-art.js'),'utf8'),clientContext);
   vm.runInContext(fs.readFileSync(path.join(root,'daily-rewards.js'),'utf8'),clientContext);
   await flush();timers[0]();await flush();
-  g.advance(8000);timers[0]();await flush();let value=await g.service.read('user_test');assert.equal(value.activeMs,0);assert.equal(value.tabMs,8000);
+  g.advance(8000);timers[0]();await flush();let value=await g.service.read('user_test');assert.equal(value.activeMs,8000);assert.equal(value.tabMs,8000);
   created.button.events.click();await flush();assert.equal(created.dialog.open,true);
-  g.advance(8000);timers[0]();await flush();value=await g.service.read('user_test');assert.equal(value.activeMs,0);assert.equal(value.tabMs,16000);
+  g.advance(8000);timers[0]();await flush();value=await g.service.read('user_test');assert.equal(value.activeMs,16000);assert.equal(value.tabMs,16000);
   document.hidden=true;events.visibilitychange();await flush();g.advance(16000);timers[0]();await flush();assert.equal((await g.service.read('user_test')).tabMs,16000);
   document.hidden=false;events.visibilitychange();await flush();g.advance(8000);timers[0]();await flush();assert.equal((await g.service.read('user_test')).tabMs,24000);
-  created.dialog.close();focused=true;running=true;timers[0]();await flush();g.advance(8000);timers[0]();await flush();value=await g.service.read('user_test');assert.equal(value.activeMs,8000);assert.equal(value.tabMs,32000);
+  created.dialog.close();focused=true;running=true;timers[0]();await flush();g.advance(8000);timers[0]();await flush();value=await g.service.read('user_test');assert.equal(value.activeMs,32000);assert.equal(value.tabMs,32000);
 });
 async function seedRecurring(g){await g.service.read('user_test');for(const[key,value]of g.rows)g.rows.set(key,{...value,day:30,lastClaimAt:g.now()-rules.WAIT_MS});}
 async function tabTime(g,ms,sessionId=randomUUID()){
   await g.service.heartbeat('user_test',{sessionId,active:false,visible:true});
   while(ms>0){const delta=Math.min(10000,ms);g.advance(delta);await g.service.heartbeat('user_test',{sessionId,active:false,visible:true});ms-=delta;}
 }
-test('recurring rewards pay 1000 after one gameplay minute, then 1500 once at ten tab minutes without advancing the day or timers',async()=>{
+test('recurring rewards pay 1000 after one tab minute, then 1500 once at ten tab minutes without advancing the day or timers',async()=>{
   const g=await setup();await seedRecurring(g);await g.active();const base=await g.service.claim('user_test',{requestId:randomUUID()});
   assert.equal(base.receipt.day,31);assert.equal(base.receipt.reward.diamonds,1000);assert.equal(base.status.bonus.tabMs,60000);await g.service.acknowledge('user_test',base.receipt.id);
   await assert.rejects(g.service.bonus('user_test',{requestId:randomUUID()}),/ten minutes/);
@@ -135,9 +135,8 @@ test('recurring rewards pay 1000 after one gameplay minute, then 1500 once at te
   await g.service.acknowledge('user_test',id);assert.equal((await g.service.bonus('user_test',{requestId:id})).receipt.id,id);await assert.rejects(g.service.bonus('user_test',{requestId:randomUUID()}),/No ten-minute/);
   const s=save();rules.applyReceipt(s,base.receipt,base.status.account,relics());rules.applyReceipt(s,bonus.receipt,bonus.status.account,relics());assert.equal(s.diamonds,2500);assert.equal(rules.applyReceipt(s,bonus.receipt,bonus.status.account,relics()),false);
 });
-test('waiting ten minutes can unlock a single 2500 claim, but does not replace the one-minute gameplay requirement',async()=>{
-  const g=await setup();await seedRecurring(g);await tabTime(g,600000);assert.equal((await g.service.read('user_test')).activeMs,0);
-  await assert.rejects(g.service.claim('user_test',{requestId:randomUUID()}),/one minute/);await g.active();
+test('waiting ten visible tab minutes unlocks a single 2500 claim without gameplay',async()=>{
+  const g=await setup();await seedRecurring(g);await tabTime(g,600000);assert.equal((await g.service.read('user_test')).activeMs,rules.ACTIVE_MS);
   const claimed=await g.service.claim('user_test',{requestId:randomUUID()});assert.equal(claimed.receipt.reward.diamonds,2500);assert.equal(claimed.receipt.full,true);assert.equal(claimed.status.bonus,null);
   const s=save();rules.applyReceipt(s,claimed.receipt,claimed.status.account,relics());assert.equal(s.diamonds,2500);
 });
@@ -162,4 +161,11 @@ test('a storage retry crossing the ten-minute boundary cannot lose the extra 150
   let saved;const store={async update(path,change){change(structuredClone(value));saved=change({...structuredClone(value),tabMs:600000});return saved;}};
   const service=createDailyService({store,now:()=>clock});const response=await service.claim('user_test',{requestId:randomUUID()});
   assert.equal(response.receipt.reward.diamonds,2500);assert.equal(saved.bonus,null);
+});
+
+test('one visible tab minute unlocks every daily reward without a run, at the exact boundary',async()=>{
+ for(const recurring of [false,true]){const g=await setup();if(recurring)await seedRecurring(g);const sessionId=randomUUID();await tabTime(g,59999,sessionId);await assert.rejects(g.service.claim('user_test',{requestId:randomUUID()}),/one minute/);g.advance(1);await g.service.heartbeat('user_test',{sessionId,active:false,visible:true});const claimed=await g.service.claim('user_test',{requestId:randomUUID()});assert.equal(claimed.receipt.reward.diamonds,recurring?1000:100);}
+});
+test('already recorded tab time counts toward the new one-minute requirement',async()=>{
+ const g=await setup();await g.service.read('user_test');for(const[key,value]of g.rows)g.rows.set(key,{...value,activeMs:0,tabMs:60000});assert.equal((await g.service.read('user_test')).activeMs,60000);assert.equal((await g.service.claim('user_test',{requestId:randomUUID()})).receipt.reward.diamonds,100);
 });
