@@ -1,6 +1,8 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.GameDailyModel=api;})(typeof window==='object'?window:null,()=>{
   const ACTIVE_MS=60000,TAB_MS=600000,BASE_DIAMONDS=1000,TOTAL_DIAMONDS=2500,BONUS_DIAMONDS=1500,WAIT_MS=22*60*60*1000,EXPIRE_MS=48*60*60*1000;
   const schedule=[100,200,{bento:1},300,500,{pack:'common',quantity:3},700,800,{pack:'uncommon',quantity:1},1000,1150,1300,{potion:'gold'},1500,1700,1850,{pack:'rare',quantity:1},2000,2250,2500,{potion:'rainbow'},2750,3000,3250,{pack:'epic',quantity:1},3500,3650,3800,4000,{potion:'shadow',diamonds:2500}].map(value=>typeof value==='number'?{diamonds:value}:value);
+  const MINUTE_CYCLE_MS=24*60*60*1000,MINUTE_GRACE_MS=30000;
+  const minuteSchedule=[{minutes:1,reward:{diamonds:50}},{minutes:5,reward:{diamonds:100}},{minutes:10,reward:{diamonds:250}},{minutes:15,reward:{diamonds:500}},{minutes:30,reward:{diamonds:1000}},{minutes:60,reward:{diamonds:1000,pack:'uncommon',quantity:1}}];
   const route='/api/d3a4f1976ab94897b140f6f3936e7201';
   const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
   const integer=value=>Number.isSafeInteger(value)&&value>=0;
@@ -25,7 +27,8 @@
   }
   function applyReceipt(save,receipt,account,relics){
     if(!receipt||!uuid.test(receipt.id||'')||receipt.account!==account||!/^[a-f0-9]{64}$/.test(account)||!Number.isSafeInteger(receipt.sequence)||receipt.sequence<1||!Number.isSafeInteger(receipt.day)||receipt.day<1)throw Error('Invalid daily reward.');
-    const reward=receipt.kind==='bonus'&&receipt.day>30?{diamonds:BONUS_DIAMONDS}:receipt.full===true&&receipt.day>30?{diamonds:TOTAL_DIAMONDS}:!receipt.kind&&receipt.day>30&&receipt.reward?.diamonds===1500?{diamonds:1500}:rewardFor(receipt.day);
+    if(receipt.kind==='minute'&&(!Number.isSafeInteger(receipt.milestone)||!minuteSchedule[receipt.milestone-1]||!integer(receipt.cycle)))throw Error('Invalid minute reward.');
+    const reward=receipt.kind==='minute'?minuteSchedule[receipt.milestone-1].reward:receipt.kind==='bonus'&&receipt.day>30?{diamonds:BONUS_DIAMONDS}:receipt.full===true&&receipt.day>30?{diamonds:TOTAL_DIAMONDS}:!receipt.kind&&receipt.day>30&&receipt.reward?.diamonds===1500?{diamonds:1500}:rewardFor(receipt.day);
     if(Object.keys(receipt.reward||{}).length!==Object.keys(reward).length||Object.keys(reward).some(key=>receipt.reward[key]!==reward[key])||(reward.pack&&!validPacks(reward.pack,reward.quantity,receipt.results,relics)))throw Error('Invalid daily reward contents.');
     const ledger=normalize(save.dailyRewards,relics);
     if(ledger.account===account&&ledger.sequence>=receipt.sequence)return false;
@@ -42,5 +45,5 @@
     for(const key of group.results.flat())save.relics.items[key]=(save.relics.items[key]||0)+1;
     save.dailyRewards.packs.shift();return group;
   }
-  return {ACTIVE_MS,TAB_MS,BASE_DIAMONDS,TOTAL_DIAMONDS,BONUS_DIAMONDS,WAIT_MS,EXPIRE_MS,schedule,route,rewardFor,empty,normalize,fillBentos,applyReceipt,openPacks};
+  return {MINUTE_CYCLE_MS,MINUTE_GRACE_MS,minuteSchedule,ACTIVE_MS,TAB_MS,BASE_DIAMONDS,TOTAL_DIAMONDS,BONUS_DIAMONDS,WAIT_MS,EXPIRE_MS,schedule,route,rewardFor,empty,normalize,fillBentos,applyReceipt,openPacks};
 });

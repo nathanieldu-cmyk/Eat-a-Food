@@ -112,13 +112,15 @@ async function clientFor(g){
   const started=g.now(),timers=[],events={};
   function element(){const children=new Map();return {dataset:{},open:false,events:{},setAttribute(){},appendChild(){},replaceChildren(){},addEventListener(name,fn){this.events[name]=fn;},showModal(){this.open=true;},close(){this.open=false;},querySelector(selector){if(!children.has(selector))children.set(selector,element());return children.get(selector);}};}
   let focused=false,running=false;
-  const created={},stage=element(),document={hidden:false,hasFocus:()=>focused,head:element(),body:element(),querySelector:()=>stage,createElement(tag){const node=element();created[tag]=node;return node;},addEventListener(name,fn){events[name]=fn;}};
+  const nodes=[],created={},stage=element(),document={hidden:false,hasFocus:()=>focused,head:element(),body:element(),querySelector:()=>stage,createElement(tag){const node=element();created[tag]=node;nodes.push({tag,node});return node;},addEventListener(name,fn){events[name]=fn;}};
   const window={GameDailyModel:rules,GameDailyBridge:{snapshot:()=>({running,active:running,queuedBentos:0,packs:0}),clearControls(){},receive(){}},addEventListener(){}};
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
   const clientContext=vm.createContext({window,document,location:{hostname:'127.0.0.1'},crypto:{randomUUID},performance:{now:()=>g.now()-started},setInterval:fn=>timers.push(fn),setTimeout,clearTimeout,AbortController,
     fetch:async(url,options)=>g.handler(new Request('https://game.test'+url,{method:options.method,headers:{Authorization:'Bearer user_test',Origin:'https://game.test',...(options.body?{'Content-Type':'application/json'}:{})},...(options.body?{body:options.body}:{})}))});
   vm.runInContext(fs.readFileSync(path.join(root,'reward-art.js'),'utf8'),clientContext);
   vm.runInContext(fs.readFileSync(path.join(root,'daily-rewards.js'),'utf8'),clientContext);
+  created.minuteButton=nodes.find(row=>row.node.className==='daily-button minute-button').node;created.minuteDialog=nodes.find(row=>row.node.id==='minute-dialog').node;
+  created.button=nodes.find(row=>row.node.className==='daily-button').node;created.dialog=nodes.find(row=>row.node.id==='daily-dialog').node;
   await flush();timers[0]();await flush();
   return {created,document,events,tick:async()=>{timers[0]();await flush();},flush,setRunning:()=>{focused=true;running=true;}};
 }
@@ -213,4 +215,79 @@ test('the client progress bar stays at zero during cooldown and starts at the op
   g.advance(3000);await tick();assert.equal(progress.value,0);
   g.advance(2000);await tick();assert.equal(progress.value,1000);assert.match(copy.textContent,/0:59/);
   g.advance(3000);await tick();assert.equal(progress.value,4000);assert.equal((await g.service.read('user_test')).activeMs,4000);
+});
+
+test('the six minute milestones award the requested 2900 diamonds and one Uncommon Pack in total',async()=>{
+  assert.deepEqual(rules.minuteSchedule,[{minutes:1,reward:{diamonds:50}},{minutes:5,reward:{diamonds:100}},{minutes:10,reward:{diamonds:250}},{minutes:15,reward:{diamonds:500}},{minutes:30,reward:{diamonds:1000}},{minutes:60,reward:{diamonds:1000,pack:'uncommon',quantity:1}}]);
+  const g=await setup(),s=save(),api=relics(),sessionId=randomUUID();let elapsed=0;
+  for(let index=0;index<rules.minuteSchedule.length;index++){
+    const row=rules.minuteSchedule[index],target=row.minutes*60000;await tabTime(g,target-elapsed-1,sessionId);
+    assert.equal((await g.service.read('user_test')).minutes.grants.length,0);
+    g.advance(1);let state=await g.service.heartbeat('user_test',{sessionId,active:false,visible:true});const grant=state.minutes.grants[0];assert.equal(grant.milestone,index+1);
+    const requestId=randomUUID(),response=await g.service.claimMinute('user_test',{requestId,grantId:grant.id});assert.deepEqual(response.receipt.reward,row.reward);
+    assert.equal(rules.applyReceipt(s,response.receipt,state.account,api),true);assert.equal(rules.applyReceipt(s,response.receipt,state.account,api),false);
+    await g.service.acknowledge('user_test',requestId);assert.equal((await g.service.read('user_test')).day,1);elapsed=target;
+  }
+  assert.equal(s.diamonds,2900);assert.equal(s.dailyRewards.packs.length,1);assert.equal(s.dailyRewards.packs[0].pack,'uncommon');assert.equal(s.dailyRewards.packs[0].results.length,1);
+  const pack=rules.openPacks(s,api);assert.equal(pack.results[0].length,3);assert.equal(s.relics.items['uncommon:spoon'],3);assert.equal(s.diamonds,2900);
+});
+test('short tab switches pause minute time; more than thirty seconds away resets only the continuous streak',async()=>{
+  const g=await setup(),sessionId=randomUUID();await tabTime(g,70000,sessionId);
+  await g.service.heartbeat('user_test',{sessionId,active:false,visible:false});g.advance(30000);
+  let status=await g.service.heartbeat('user_test',{sessionId,active:false,visible:true});assert.equal(status.minutes.elapsedMs,70000);assert.equal(status.minutes.grants.length,1);
+  await tabTime(g,10000,sessionId);await g.service.heartbeat('user_test',{sessionId,active:false,visible:false});g.advance(30001);
+  status=await g.service.heartbeat('user_test',{sessionId,active:false,visible:true});assert.equal(status.minutes.elapsedMs,0);assert.equal(status.minutes.grants.length,1);
+  await tabTime(g,60000,sessionId);assert.equal((await g.service.read('user_test')).minutes.grants.length,1);
+});
+test('minute rewards cannot be claimed early, claimed twice, or accelerated by overlapping tabs',async()=>{
+  const g=await setup(),a=randomUUID(),b=randomUUID();let status=await g.service.read('user_test');
+  await assert.rejects(g.service.claimMinute('user_test',{requestId:randomUUID(),grantId:status.minutes.cycle+':1'}),/not ready/);
+  await tabTime(g,0,a);await tabTime(g,0,b);
+  for(let i=0;i<6;i++){g.advance(10000);await Promise.all([g.service.heartbeat('user_test',{sessionId:a,active:false,visible:true}),g.service.heartbeat('user_test',{sessionId:b,active:false,visible:true})]);assert.equal((await g.service.read('user_test')).minutes.elapsedMs,(i+1)*10000);}
+  const grant=(await g.service.read('user_test')).minutes.grants[0],id=randomUUID(),input={requestId:id,grantId:grant.id};
+  const copies=await Promise.all(Array.from({length:5},()=>g.service.claimMinute('user_test',input)));assert.ok(copies.every(row=>row.receipt.id===id&&row.receipt.sequence===1));
+  await g.service.acknowledge('user_test',id);assert.equal((await g.service.claimMinute('user_test',input)).receipt.id,id);
+  await assert.rejects(g.service.claimMinute('user_test',{...input,requestId:randomUUID()}),/already been collected/);
+  await assert.rejects(g.service.claimMinute('user_test',{requestId:id,grantId:grant.cycle+':2'}),/does not match/);
+});
+test('earned minute rewards survive daily claims, refresh, service restart, daily expiry, and the next 24-hour track',async()=>{
+  const g=await setup();await tabTime(g,60000);let status=await g.service.read('user_test');const original=structuredClone(status.minutes.grants[0]),cycle=status.minutes.cycle;
+  const daily=await g.service.claim('user_test',{requestId:randomUUID()});await g.service.acknowledge('user_test',daily.receipt.id);g.restart();status=await g.service.read('user_test');assert.equal(status.minutes.elapsedMs,60000);assert.equal(status.minutes.grants[0].id,original.id);
+  g.advance(rules.MINUTE_CYCLE_MS-60000);status=await g.service.read('user_test');assert.equal(status.minutes.cycle,cycle+rules.MINUTE_CYCLE_MS);assert.equal(status.minutes.elapsedMs,0);assert.equal(status.minutes.grants[0].id,original.id);
+  await tabTime(g,60000);status=await g.service.read('user_test');assert.equal(status.minutes.grants.length,2);assert.notEqual(status.minutes.grants[0].id,status.minutes.grants[1].id);
+  g.advance(rules.EXPIRE_MS+1);g.restart();status=await g.service.read('user_test');assert.equal(status.day,1);assert.equal(status.minutes.grants.length,2);
+  const response=await g.service.claimMinute('user_test',{requestId:randomUUID(),grantId:original.id});assert.equal(response.receipt.reward.diamonds,50);
+});
+test('hidden tabs, stale observations and client-supplied elapsed time cannot earn minute rewards',async()=>{
+  const g=await setup(),sessionId=randomUUID();await g.service.heartbeat('user_test',{sessionId,active:false,visible:false,elapsedMs:3600000});g.advance(60000);
+  let state=await g.service.heartbeat('user_test',{sessionId,active:false,visible:false,elapsedMs:3600000});assert.equal(state.minutes.elapsedMs,0);assert.equal(state.minutes.grants.length,0);
+  await tabTime(g,10000,sessionId);g.advance(30001);state=await g.service.heartbeat('user_test',{sessionId,active:false,visible:true});assert.equal(state.minutes.elapsedMs,0);assert.equal(state.minutes.grants.length,0);
+});
+test('a minute claim leaves the daily cooldown, daily minute requirement and ten-minute bonus unchanged',async()=>{
+  const g=await setup();await seedRecurring(g);await tabTime(g,60000);const base=await g.service.claim('user_test',{requestId:randomUUID()});await g.service.acknowledge('user_test',base.receipt.id);
+  const before=await g.service.read('user_test'),grant=before.minutes.grants[0],claimed=await g.service.claimMinute('user_test',{requestId:randomUUID(),grantId:grant.id});
+  for(const key of ['day','lastClaimAt','activeMs','availableAt','expiresAt','bonus'])assert.deepEqual(claimed.status[key],before[key]);
+});
+test('the minute claim API authenticates the account and rejects malformed references',async()=>{
+  const g=await setup(),make=(body,user='user_test')=>new Request('https://game.test'+rules.route,{method:'POST',headers:{Origin:'https://game.test',...(user?{Authorization:'Bearer '+user}:{}),'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await g.handler(make({action:'minute-claim',requestId:randomUUID(),grantId:'unknown'},''))).status,401);
+  assert.equal((await g.handler(make({action:'minute-claim',requestId:'bad',grantId:'unknown'}))).status,400);
+  await tabTime(g,60000);const grant=(await g.service.read('user_test')).minutes.grants[0];assert.equal((await g.handler(make({action:'minute-claim',requestId:randomUUID(),grantId:grant.id},'user_other'))).status,409);
+  assert.equal((await g.handler(make({action:'minute-claim',requestId:randomUUID(),grantId:grant.id}))).status,200);
+});
+test('the actual minute screen opens beside Daily Rewards and continues tracking beyond the first daily minute',async()=>{
+  const g=await setup(),{created,tick,flush}=await clientFor(g),dialog=created.minuteDialog;
+  created.minuteButton.events.click();await flush();assert.equal(dialog.open,true);assert.equal(created.dialog.open,false);
+  for(let i=0;i<8;i++){g.advance(8000);await tick();}
+  let status=await g.service.read('user_test');assert.equal(status.activeMs,60000);assert.equal(status.minutes.elapsedMs,64000);assert.equal(status.minutes.grants.length,1);
+  assert.match(dialog.querySelector('[data-minute-grid]').innerHTML,/Uncommon Pack/);assert.match(dialog.querySelector('[data-minute-grid]').innerHTML,/1,000 diamonds/);
+  assert.equal(dialog.querySelector('[data-minute-collect]').disabled,false);
+  g.advance(8000);await tick();status=await g.service.read('user_test');assert.equal(status.minutes.elapsedMs,72000);
+  created.button.events.click();await flush();assert.equal(dialog.open,false);assert.equal(created.dialog.open,true);
+});
+test('minute receipt validation rejects changed rewards and invalid pack contents',()=>{
+  const s=save(),api=relics(),value={...receipt(1,1),kind:'minute',milestone:1,cycle:1000,reward:{diamonds:50}};
+  assert.throws(()=>rules.applyReceipt(s,{...value,reward:{diamonds:5000}},account,api),/Invalid/);
+  assert.throws(()=>rules.applyReceipt(s,{...value,milestone:7},account,api),/Invalid/);
+  const hour={...value,milestone:6,reward:{diamonds:1000,pack:'uncommon',quantity:1},results:[['uncommon:missing','uncommon:missing','uncommon:missing']]};assert.throws(()=>rules.applyReceipt(s,hour,account,api),/Invalid/);assert.equal(s.diamonds,0);
 });

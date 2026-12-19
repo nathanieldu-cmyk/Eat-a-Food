@@ -30,6 +30,24 @@
   const dialog=document.createElement('dialog');dialog.id='daily-dialog';dialog.setAttribute('aria-labelledby','daily-title');
   dialog.innerHTML=`<header class="daily-heading"><span class="daily-heading-art">${illustration({gift:true})}</span><div class="daily-heading-copy"><span class="daily-kicker">A little treat, every day</span><h2 id="daily-title">Daily Rewards</h2></div><button class="daily-close" type="button" data-close aria-label="Close daily rewards">${uiIcon('close')}<span>Close</span></button></header><div class="daily-scroll"><section class="daily-hero daily-themed" data-hero data-theme="gift"><div class="daily-feature-art" data-hero-art>${illustration({gift:true})}</div><div><div class="daily-day" data-day></div><h3 class="daily-reward" data-reward></h3><div class="daily-meter-heading"><span>Time in tab</span><span>1 minute</span></div><progress class="daily-progress" max="60000" value="0" aria-label="Tab time toward this reward"></progress><p class="daily-progress-copy" data-progress></p><p class="daily-timing">${uiIcon('clock')}<span data-time></span></p><div class="daily-actions"><button type="button" class="daily-claim" data-claim disabled><span data-claim-label>Loading…</span>${uiIcon('arrow')}</button><button type="button" class="daily-secondary" data-refresh aria-label="Refresh daily rewards">${uiIcon('refresh')}<span>Refresh</span></button></div></div></section><section class="daily-bonus" data-bonus hidden>${illustration({diamonds:2500})}<div><span class="daily-kicker">A little extra for staying</span><h3 data-bonus-title></h3><progress class="daily-progress" max="600000" value="0" aria-label="Tab time toward the ten-minute reward" data-tab-progress></progress><p data-tab-time></p><button type="button" class="daily-claim" data-bonus-claim disabled>Collect 1,500 bonus diamonds</button></div></section><p class="daily-status" role="status" aria-live="polite" data-status></p><section class="daily-queue" data-queue></section><div class="daily-track-heading"><h3>Your reward track</h3><span>${uiIcon('check')} Collected</span></div><div class="daily-grid" role="list" aria-label="Thirty daily rewards" data-grid></div><section class="daily-tail">${illustration({diamonds:2500})}<div><span class="daily-kicker">Day 31 & beyond</span><h3>The treats keep coming</h3><p><strong>1,000 diamonds</strong> after 1 minute in the tab, or <strong>2,500 total</strong> after 10 minutes in the tab. Collect 1,000 first, then the remaining 1,500 as a bonus.</p></div></section><details class="daily-how"><summary>${uiIcon('info')}How daily rewards work</summary><div><p>After the 22-hour wait, spend 1 minute in the game tab to unlock your next reward. Your first reward has no 22-hour wait. More than 48 hours between claims resets your streak.</p><p>Both timers count while the game tab is visible, including the lobby and menus, without requiring a run or window focus. The 1-minute timer only counts after the claim window opens. Eligible time adds up across visits.</p><p>Free potions stay in your inventory until you use them. Free packs stay saved here until you open them, and free Bento Boxes arrive ready to open.</p></div></details></div>`;
   document.body.appendChild(dialog);
+  const minuteButton=document.createElement('button');minuteButton.className='daily-button minute-button';minuteButton.type='button';minuteButton.setAttribute('aria-haspopup','dialog');minuteButton.setAttribute('aria-controls','minute-dialog');
+  minuteButton.innerHTML=`${illustration({diamonds:50})}<span class="daily-button-copy"><strong>Minute</strong><span>Rewards</span></span><span class="daily-button-badge" data-minute-status>Stay a little longer</span>`;
+  document.querySelector('.stage').appendChild(minuteButton);
+  style.textContent=style.textContent.replaceAll('#daily-dialog',':is(#daily-dialog,#minute-dialog)')+`
+    .minute-button{top:90px;border-color:#a6ccb4;background:linear-gradient(145deg,#53624a,#2b392b 65%)}.minute-button[data-ready=true]{border-color:#d4efb7;background:linear-gradient(145deg,#6e8355,#344a35);box-shadow:0 4px 0 #1c281b,0 0 22px #abc97533,inset 0 1px 0 #fff4}
+    #minute-dialog .daily-heading{background:radial-gradient(ellipse at 15% 0,#a4c98022,transparent 65%),linear-gradient(110deg,#443b2a,#2e3024)}#minute-dialog .daily-heading-art>svg{width:34px;height:34px;color:#d4e8b5}#minute-dialog .daily-heading-art{background:linear-gradient(145deg,#a9c78433,#2b3023)}#minute-dialog .daily-kicker{color:#cce4ad}
+    #minute-dialog .minute-intro{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px;padding:0 2px;color:#d7c5a9;font-size:12px}.minute-intro strong{color:#f6e6bf}.minute-intro>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:#bdd3a1}.minute-intro svg{width:15px;height:15px}
+    #minute-dialog .daily-hero{grid-template-columns:132px minmax(0,1fr)}#minute-dialog .daily-feature-art .reward-visual{width:124px;height:124px}#minute-dialog .daily-progress::-webkit-progress-value{background:linear-gradient(90deg,#8ebc91,#d8eab0)}#minute-dialog .daily-progress::-moz-progress-bar{background:linear-gradient(90deg,#8ebc91,#d8eab0)}
+    .minute-elapsed{display:flex;align-items:center;gap:7px;margin:9px 0;color:#c8dbae;font-size:12px}.minute-elapsed svg{width:17px;height:17px}.minute-elapsed strong{font:500 20px Fredoka,sans-serif;color:#f3edcf;font-variant-numeric:tabular-nums}
+    #minute-dialog .daily-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.minute-tile{min-height:184px;padding:13px 10px 12px;gap:3px}.minute-tile .reward-visual{width:76px;height:76px;margin:4px 0}.minute-tile .daily-tile-day{font-size:12px}.minute-tile .daily-tile-description{min-height:24px}.minute-tile .minute-card-action{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-height:36px;margin-top:auto;padding:7px;border-radius:9px;border:1px solid #b3c99344;background:#39402c;color:#d8e3c5;font:900 11px Nunito,sans-serif;cursor:pointer}.minute-card-action svg{width:14px;height:14px}.minute-card-action:disabled{cursor:default;background:#29271f;color:#ad9b81;border-color:#b3a08122}.minute-card-action[data-ready=true]{color:#263d29;background:linear-gradient(#d5e8af,#a5c68d);border-color:#d6e9b0;box-shadow:0 2px 0 #536f47}.minute-card-action:not(:disabled):hover{filter:brightness(1.08)}#minute-dialog .daily-tile[data-state=today]{padding:12px 9px 11px;border-color:#d4e6aa;background:radial-gradient(ellipse at 50% 0,#a6c87626,transparent 90%),linear-gradient(145deg,#4e5636,#343d2b)}
+    #minute-dialog .minute-footnote{margin-top:17px;font-size:12px;color:#cbb79a;line-height:1.6}.minute-total{margin-top:18px;padding:14px 16px;border:1px solid #b6c88e44;border-radius:13px;background:linear-gradient(120deg,#a8c17e12,#c9a5660b);color:#e0d9b9;font-size:12px}.minute-total strong{color:#e0edc2}.minute-total svg{width:15px;height:15px;vertical-align:middle;margin-right:5px}
+    @media(max-width:560px){.minute-button{top:78px}#minute-dialog .daily-hero{grid-template-columns:76px minmax(0,1fr)}#minute-dialog .daily-feature-art .reward-visual{width:87px;height:87px}#minute-dialog .daily-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.minute-tile{min-height:180px}#minute-dialog .minute-intro{align-items:flex-start;flex-direction:column;gap:6px;font-size:11px}.minute-total{font-size:11px}}
+  `;
+  const minuteDialog=document.createElement('dialog');minuteDialog.id='minute-dialog';minuteDialog.setAttribute('aria-labelledby','minute-title');
+  minuteDialog.innerHTML=`<header class="daily-heading"><span class="daily-heading-art">${uiIcon('clock')}</span><div class="daily-heading-copy"><span class="daily-kicker">A little more with every minute</span><h2 id="minute-title">Minute Rewards</h2></div><button class="daily-close" type="button" data-minute-close aria-label="Close minute rewards">${uiIcon('close')}<span>Close</span></button></header><div class="daily-scroll"><div class="minute-intro"><p>Stay in this tab. <strong>Collect every milestone.</strong></p><span>${uiIcon('refresh')}<span data-minute-reset></span></span></div><section class="daily-hero daily-themed" data-minute-hero data-theme="diamond"><div class="daily-feature-art" data-minute-art>${illustration({diamonds:50})}</div><div><div class="daily-day" data-minute-heading>YOUR FIRST MINUTE</div><h3 class="daily-reward" data-minute-reward>50 diamonds</h3><div class="daily-meter-heading"><span>Continuous time in tab</span><span data-minute-target>1 minute</span></div><progress class="daily-progress" max="60000" value="0" data-minute-progress aria-label="Continuous tab time toward the next minute reward"></progress><div class="minute-elapsed">${uiIcon('clock')}<strong data-minute-elapsed>0:00</strong><span>in this streak</span></div><p class="daily-progress-copy" data-minute-copy></p><div class="daily-actions"><button type="button" class="daily-claim" data-minute-collect disabled>Keep staying</button><button type="button" class="daily-secondary" data-minute-refresh aria-label="Refresh minute rewards">${uiIcon('refresh')}<span>Refresh</span></button></div></div></section><p class="daily-status" role="status" aria-live="polite" data-minute-notice></p><div class="daily-track-heading"><h3>Six little milestones</h3><span>${uiIcon('check')}Collected</span></div><div class="daily-grid" role="list" aria-label="Six minute rewards" data-minute-grid></div><section class="daily-queue" data-minute-packs></section><div class="minute-total">${uiIcon('gift')}All six rewards: <strong>2,900 diamonds + 1 Uncommon Pack</strong></div><p class="minute-footnote">The lobby, menus, and runs all count while this tab is visible. You have a 30-second grace period when you leave; away time does not count. After that, the continuous timer restarts. Earned rewards stay saved, and each milestone can be earned once every 24 hours.</p></div>`;
+  document.body.appendChild(minuteDialog);
+  const minEl=selector=>minuteDialog.querySelector(selector);
+
   const el=selector=>dialog.querySelector(selector),claimButton=el('[data-claim]'),bonusButton=el('[data-bonus-claim]');
   let current=null,receivedAt=0,flight=false,error='',notice='',retryAt=0,sessionId=crypto.randomUUID(),lastBeat=-Infinity,wasActive=false,wasVisible=false,lastSentActive=false,lastSentVisible=false;
   const clock=()=>current?current.serverNow+performance.now()-receivedAt:0;
@@ -65,19 +83,63 @@
     for(const receipt of current?.pending||[]){
       game.receive(receipt,current.account);await durable();
       accept(await request({action:'acknowledge',receiptId:receipt.id}));
-      try{sessionStorage.removeItem('eatAFoodDailyClaim');}catch{}
+      try{sessionStorage.removeItem(receipt.kind==='minute'?'eatAFoodMinuteClaim':'eatAFoodDailyClaim');}catch{}
     }
   }
   async function sync(body){
     if(flight)return;flight=true;render();
     try{
       const value=await request(body);accept(value.status||value);
-      if(value.receipt){notice=`Day ${value.receipt.day}${value.receipt.kind==='bonus'?' bonus':''} collected: ${label(value.receipt.reward)}.`;if(value.receipt.kind!=='bonus'){lastBeat=-Infinity;lastSentActive=false;lastSentVisible=false;}}
+      if(value.receipt){notice=value.receipt.kind==='minute'?`Minute reward collected: ${label(value.receipt.reward)}.`:`Day ${value.receipt.day}${value.receipt.kind==='bonus'?' bonus':''} collected: ${label(value.receipt.reward)}.`;if(value.receipt.kind==='daily'){lastBeat=-Infinity;lastSentActive=false;lastSentVisible=false;}}
       await recover();
     }catch(reason){error=reason.name==='AbortError'?'Connection timed out. Your reward stays saved. Try again.':reason.message;retryAt=performance.now()+15000;}
     finally{flight=false;render();}
   }
+  function renderMinutes(){
+    const minutes=current?.minutes,now=clock(),grants=minutes?.grants||[],ready=grants[0],earned=minutes?.earned||[];
+    const nextIndex=rules.minuteSchedule.findIndex((_,index)=>!earned.includes(index+1));
+    const target=ready?rules.minuteSchedule[ready.milestone-1]:rules.minuteSchedule[nextIndex<0?5:nextIndex];
+    const elapsed=minutes?.elapsedMs||0,predicted=minutes&&visible()&&lastSentVisible&&earned.length<6?Math.min(8000,Math.max(0,performance.now()-receivedAt)):0;
+    const displayed=Math.min(3600000,elapsed+predicted),complete=earned.length===rules.minuteSchedule.length;
+    minuteButton.dataset.ready=String(!!ready);minuteButton.setAttribute('aria-label','Minute Rewards'+(ready?', reward ready':''));
+    minuteButton.querySelector('[data-minute-status]').textContent=ready?'Ready to collect':complete?'All six earned':'Stay a little longer';
+    minEl('[data-minute-reset]').textContent=minutes?'New track in '+remaining(minutes.resetAt-now):'Connecting…';
+    minEl('[data-minute-heading]').textContent=ready?'READY TO COLLECT':complete?'ALL SIX EARNED':`NEXT MILESTONE · ${target.minutes===60?'1 HOUR':target.minutes+' '+(target.minutes===1?'MINUTE':'MINUTES')}`;
+    minEl('[data-minute-reward]').textContent=label(target.reward);
+    minEl('[data-minute-target]').textContent=target.minutes===60?'1 hour':target.minutes+' '+(target.minutes===1?'minute':'minutes');
+    minEl('[data-minute-progress]').max=target.minutes*60000;minEl('[data-minute-progress]').value=ready||complete?target.minutes*60000:displayed;
+    minEl('[data-minute-elapsed]').textContent=remaining(displayed);
+    minEl('[data-minute-copy]').textContent=!minutes?'Connecting to your reward track…':ready?'Your reward is saved and ready to collect.':complete?'Every milestone earned. Your next track starts when the countdown ends.':displayed>=target.minutes*60000?'Confirming your time…':`Stay ${remaining(target.minutes*60000-displayed)} more for this reward.`;
+    const collect=minEl('[data-minute-collect]');collect.disabled=flight||!ready;collect.dataset.grantId=ready?.id||'';collect.textContent=flight?'Saving…':ready?'Collect reward':complete?'All six earned':'Keep staying';
+    const art=minEl('[data-minute-art]'),key=JSON.stringify(target.reward);minEl('[data-minute-hero]').dataset.theme=theme(target.reward);if(art.dataset.artKey!==key){art.dataset.artKey=key;art.innerHTML=illustration(target.reward);}
+    const noticeNode=minEl('[data-minute-notice]');noticeNode.textContent=error||notice;noticeNode.dataset.state=error?'error':'success';minEl('[data-minute-refresh]').disabled=flight;
+    const grid=minEl('[data-minute-grid]'),gridKey=JSON.stringify([minutes?.cycle,earned,grants.map(row=>row.id),flight]);
+    if(grid.dataset.key!==gridKey){grid.dataset.key=gridKey;grid.innerHTML=rules.minuteSchedule.map((row,index)=>{
+      const grant=grants.find(item=>item.milestone===index+1),claimed=earned.includes(index+1)&&!grant,state=grant?'today':claimed?'claimed':'later';
+      const title=row.minutes===60?'1 HOUR':row.minutes+' '+(row.minutes===1?'MINUTE':'MINUTES');
+      return `<div class="daily-tile minute-tile daily-themed" role="listitem" data-theme="${theme(row.reward)}" data-state="${state}" aria-label="${escapeHtml(title+': '+label(row.reward)+'. '+(grant?'Ready':claimed?'Collected':'Upcoming'))}"><span class="daily-tile-day">${title}</span><span class="daily-tile-state" aria-hidden="true">${uiIcon(grant?'star':claimed?'check':'lock')}</span>${illustration(row.reward)}<strong>${row.reward.diamonds.toLocaleString()} diamonds</strong><span class="daily-tile-description">${row.reward.pack?'+ 1 Uncommon Pack':'A little treat for staying'}</span><button type="button" class="minute-card-action" data-minute-claim="${grant?.id||''}" data-ready="${!!grant}" ${!grant||flight?'disabled':''}>${uiIcon(grant?'gift':claimed?'check':'clock')}${grant?'Collect reward':claimed?'Collected':'Stay to unlock'}</button></div>`;
+    }).join('');}
+    const snapshot=game.snapshot(),packs=minEl('[data-minute-packs]'),packsKey=[snapshot.packs,snapshot.running,flight].join(':');
+    if(packs.dataset.key!==packsKey){packs.dataset.key=packsKey;packs.innerHTML=snapshot.packs?`<p>${snapshot.packs} free ${snapshot.packs===1?'pack is':'packs are'} saved and ready.${snapshot.running?' End your run to open.':''}</p><button type="button" class="daily-secondary" data-minute-open-packs ${snapshot.running||flight?'disabled':''}>${uiIcon('gift')}Open free packs</button>`:'';}
+  }
+  function claimMinute(grantId){
+    if(flight||!current?.minutes?.grants.some(row=>row.id===grantId))return;
+    let saved;try{saved=JSON.parse(sessionStorage.getItem('eatAFoodMinuteClaim')||'null');}catch{}
+    if(saved?.account!==current.account||saved?.grantId!==grantId)saved={account:current.account,grantId,id:crypto.randomUUID()};
+    try{sessionStorage.setItem('eatAFoodMinuteClaim',JSON.stringify(saved));}catch{}
+    sync({action:'minute-claim',requestId:saved.id,grantId});
+  }
+  minuteButton.addEventListener('click',()=>{dialog.close();game.clearControls();minuteDialog.showModal();render();sync();});
+  minEl('[data-minute-close]').addEventListener('click',()=>minuteDialog.close());
+  minEl('[data-minute-refresh]').addEventListener('click',()=>sync());
+  minEl('[data-minute-collect]').addEventListener('click',()=>claimMinute(minEl('[data-minute-collect]').dataset.grantId));
+  minuteDialog.addEventListener('click',event=>{
+    const claim=event.target.closest('[data-minute-claim]');if(claim&&!claim.disabled)claimMinute(claim.dataset.minuteClaim);
+    const open=event.target.closest('[data-minute-open-packs]');if(open&&!open.disabled){minuteDialog.close();try{game.openPacks();}catch(reason){error=reason.message;minuteDialog.showModal();render();}}
+  });
+
   function render(){
+    renderMinutes();
     const now=clock(),wait=current?Math.max(0,current.availableAt-now):0,confirmed=current?.activeMs||0;
     const predicted=current&&active()&&lastSentActive?Math.min(10000,Math.max(0,performance.now()-receivedAt),Math.max(0,now-current.availableAt)):0;
     const played=Math.min(rules.ACTIVE_MS,confirmed+predicted),bonusReady=!!current?.bonus&&current.bonus.tabMs>=rules.TAB_MS&&!current.pending.length,ready=!!current&&!wait&&confirmed>=rules.ACTIVE_MS&&!current.pending.length&&!bonusReady;
@@ -99,7 +161,7 @@
     if(saved.queuedBentos){const p=document.createElement('p');p.textContent=`${saved.queuedBentos} free Bento Box waiting for inventory space. It will arrive ready to open.`;queue.appendChild(p);}
     if(saved.packs){const open=document.createElement('button');open.className='btn ghost small';open.type='button';open.textContent=`Open free packs (${saved.packs})`;open.disabled=saved.running||flight;open.addEventListener('click',()=>{dialog.close();try{game.openPacks();}catch(reason){error=reason.message;dialog.showModal();render();}});queue.appendChild(open);if(saved.running){const p=document.createElement('p');p.textContent='End your run to open your free packs.';queue.appendChild(p);}}
   }
-  button.addEventListener('click',()=>{game.clearControls();dialog.showModal();render();sync();});
+  button.addEventListener('click',()=>{minuteDialog.close();game.clearControls();dialog.showModal();render();sync();});
   el('[data-close]').addEventListener('click',()=>dialog.close());
   el('[data-refresh]').addEventListener('click',()=>sync());
   function claim(kind){
@@ -117,14 +179,15 @@
     if(shown&&!wasVisible)lastBeat=-Infinity;
     wasActive=playing;wasVisible=shown;
     if(!flight&&performance.now()>=retryAt){
-      if(!current||current.expiresAt!==null&&clock()>current.expiresAt)sync();
+      if(!current||current.expiresAt!==null&&clock()>current.expiresAt||current.minutes&&clock()>=current.minutes.resetAt)sync();
       else {const needActive=playing&&current.activeMs<rules.ACTIVE_MS,needTab=current.day>30&&((current.tabMs||0)<rules.TAB_MS||(current.bonus&&current.bonus.tabMs<rules.TAB_MS));
-        if(shown&&(needActive||needTab||changed&&lastSentVisible)&&(changed||performance.now()-lastBeat>=8000)){lastBeat=performance.now();lastSentActive=playing;lastSentVisible=true;sync({action:'heartbeat',sessionId,active:playing,visible:true});}
+        const needMinutes=current.minutes&&current.minutes.earned.length<rules.minuteSchedule.length;
+        if(shown&&(needActive||needTab||needMinutes||changed&&lastSentVisible)&&(changed||performance.now()-lastBeat>=8000)){lastBeat=performance.now();lastSentActive=playing;lastSentVisible=true;sync({action:'heartbeat',sessionId,active:playing,visible:true});}
       }
     }
     render();
   }
-  window.GameDailyRewards={isOpen:()=>dialog.open};
+  window.GameDailyRewards={isOpen:()=>dialog.open||minuteDialog.open};
   setInterval(tick,1000);document.addEventListener('visibilitychange',tick);window.addEventListener('blur',tick);window.addEventListener('focus',tick);
   sync();
 })();
