@@ -1,7 +1,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.GameDailyModel=api;})(typeof window==='object'?window:null,()=>{
   const ACTIVE_MS=60000,TAB_MS=600000,BASE_DIAMONDS=1000,TOTAL_DIAMONDS=2500,BONUS_DIAMONDS=1500,WAIT_MS=22*60*60*1000,EXPIRE_MS=48*60*60*1000;
   const schedule=[100,200,{bento:1},300,500,{pack:'common',quantity:3},700,800,{pack:'uncommon',quantity:1},1000,1150,1300,{potion:'gold'},1500,1700,1850,{pack:'rare',quantity:1},2000,2250,2500,{potion:'rainbow'},2750,3000,3250,{pack:'epic',quantity:1},3500,3650,3800,4000,{potion:'shadow',diamonds:2500}].map(value=>typeof value==='number'?{diamonds:value}:value);
-  const MINUTE_CYCLE_MS=24*60*60*1000,MINUTE_GRACE_MS=30000;
+  const MINUTE_CYCLE_MS=24*60*60*1000,MINUTE_GRACE_MS=60000;
   const minuteSchedule=[{minutes:1,reward:{diamonds:50}},{minutes:5,reward:{diamonds:100}},{minutes:10,reward:{diamonds:250}},{minutes:15,reward:{diamonds:500}},{minutes:30,reward:{diamonds:1000}},{minutes:60,reward:{diamonds:1000,pack:'uncommon',quantity:1}}];
   const route='/api/d3a4f1976ab94897b140f6f3936e7201';
   const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;

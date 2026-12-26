@@ -231,11 +231,11 @@ test('the six minute milestones award the requested 2900 diamonds and one Uncomm
   assert.equal(s.diamonds,2900);assert.equal(s.dailyRewards.packs.length,1);assert.equal(s.dailyRewards.packs[0].pack,'uncommon');assert.equal(s.dailyRewards.packs[0].results.length,1);
   const pack=rules.openPacks(s,api);assert.equal(pack.results[0].length,3);assert.equal(s.relics.items['uncommon:spoon'],3);assert.equal(s.diamonds,2900);
 });
-test('short tab switches pause minute time; more than thirty seconds away resets only the continuous streak',async()=>{
+test('short tab switches pause minute time; more than one minute away resets only the continuous streak',async()=>{
   const g=await setup(),sessionId=randomUUID();await tabTime(g,70000,sessionId);
-  await g.service.heartbeat('user_test',{sessionId,active:false,visible:false});g.advance(30000);
+  await g.service.heartbeat('user_test',{sessionId,active:false,visible:false});g.advance(60000);
   let status=await g.service.heartbeat('user_test',{sessionId,active:false,visible:true});assert.equal(status.minutes.elapsedMs,70000);assert.equal(status.minutes.grants.length,1);
-  await tabTime(g,10000,sessionId);await g.service.heartbeat('user_test',{sessionId,active:false,visible:false});g.advance(30001);
+  await tabTime(g,10000,sessionId);await g.service.heartbeat('user_test',{sessionId,active:false,visible:false});g.advance(60001);
   status=await g.service.heartbeat('user_test',{sessionId,active:false,visible:true});assert.equal(status.minutes.elapsedMs,0);assert.equal(status.minutes.grants.length,1);
   await tabTime(g,60000,sessionId);assert.equal((await g.service.read('user_test')).minutes.grants.length,1);
 });
@@ -261,7 +261,7 @@ test('earned minute rewards survive daily claims, refresh, service restart, dail
 test('hidden tabs, stale observations and client-supplied elapsed time cannot earn minute rewards',async()=>{
   const g=await setup(),sessionId=randomUUID();await g.service.heartbeat('user_test',{sessionId,active:false,visible:false,elapsedMs:3600000});g.advance(60000);
   let state=await g.service.heartbeat('user_test',{sessionId,active:false,visible:false,elapsedMs:3600000});assert.equal(state.minutes.elapsedMs,0);assert.equal(state.minutes.grants.length,0);
-  await tabTime(g,10000,sessionId);g.advance(30001);state=await g.service.heartbeat('user_test',{sessionId,active:false,visible:true});assert.equal(state.minutes.elapsedMs,0);assert.equal(state.minutes.grants.length,0);
+  await tabTime(g,10000,sessionId);g.advance(60001);state=await g.service.heartbeat('user_test',{sessionId,active:false,visible:true});assert.equal(state.minutes.elapsedMs,0);assert.equal(state.minutes.grants.length,0);
 });
 test('a minute claim leaves the daily cooldown, daily minute requirement and ten-minute bonus unchanged',async()=>{
   const g=await setup();await seedRecurring(g);await tabTime(g,60000);const base=await g.service.claim('user_test',{requestId:randomUUID()});await g.service.acknowledge('user_test',base.receipt.id);
@@ -284,6 +284,19 @@ test('the actual minute screen opens beside Daily Rewards and continues tracking
   assert.equal(dialog.querySelector('[data-minute-collect]').disabled,false);
   g.advance(8000);await tick();status=await g.service.read('user_test');assert.equal(status.minutes.elapsedMs,72000);
   created.button.events.click();await flush();assert.equal(dialog.open,false);assert.equal(created.dialog.open,true);
+});
+test('the minute screen preserves a sixty-second tab switch and resets after sixty seconds plus one millisecond',async()=>{
+  const g=await setup(),{created,document,events,tick,flush}=await clientFor(g);
+  for(let i=0;i<3;i++){g.advance(8000);await tick();}
+  document.hidden=true;events.visibilitychange();await flush();g.advance(60000);
+  document.hidden=false;events.visibilitychange();await flush();
+  assert.equal((await g.service.read('user_test')).minutes.elapsedMs,24000);
+  assert.equal(created.minuteDialog.querySelector('[data-minute-progress]').value,24000);
+  document.hidden=true;events.visibilitychange();await flush();g.advance(60001);g.restart();
+  document.hidden=false;events.visibilitychange();await flush();
+  assert.equal((await g.service.read('user_test')).minutes.elapsedMs,0);
+  assert.equal(created.minuteDialog.querySelector('[data-minute-progress]').value,0);
+  g.advance(8000);await tick();assert.equal((await g.service.read('user_test')).minutes.elapsedMs,8000);
 });
 test('minute receipt validation rejects changed rewards and invalid pack contents',()=>{
   const s=save(),api=relics(),value={...receipt(1,1),kind:'minute',milestone:1,cycle:1000,reward:{diamonds:50}};
